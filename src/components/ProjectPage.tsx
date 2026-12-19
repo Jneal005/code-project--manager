@@ -1,0 +1,88 @@
+import { useEffect, useState } from 'react'
+import type { Actions } from '../App'
+import type { Db } from '../lib/types'
+import { fmtDate, stageLabel, stats, toDate, today } from '../lib/util'
+import { Pipeline } from './Pipeline'
+
+export function ProjectPage({ db, id, loaded, act }: { db: Db; id: string; loaded: boolean; act: Actions }) {
+  const p = db.projects.find(x => x.id === id)
+  const [wlo, setWlo] = useState('')
+  const [up, setUp] = useState({ date: today(), version: '', title: '', body: '' })
+  const [cm, setCm] = useState('')
+  useEffect(() => { setWlo(p?.where_left_off ?? '') }, [p?.id, p?.where_left_off])
+
+  if (!p) return <main className="band"><div className="in"><button type="button" className="ghost" onClick={() => act.go('')}>← Library</button>
+    <p className="muted">{loaded ? 'This project was not found.' : 'Loading…'}</p></div></main>
+
+  const s = stats(db, p)
+  const inPl = db.playlist_projects.filter(x => x.project_id === p.id).map(x => db.playlists.find(l => l.id === x.playlist_id)).filter(Boolean)
+  const ups = db.updates.filter(u => u.project_id === p.id).sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at))
+  const cms = db.comments.filter(c => c.parent_type === 'project' && c.parent_id === p.id).sort((a, b) => a.created_at.localeCompare(b.created_at))
+
+  return (
+    <main className="band">
+      <div className="in">
+        <button type="button" className="ghost back" onClick={() => act.go('')}>← Library</button>
+        <div className="ph">
+          <div className="row"><span className="tag">{stageLabel(p.stage)}</span>{p.archived && <span className="tag">Archived</span>}
+            {inPl.map(l => <span key={l!.id} className="tag">{l!.name}</span>)}</div>
+          <h2>{p.name}</h2>
+          <p className="desc lead">{p.description || 'No description yet'}</p>
+          <div className="row">
+            <button type="button" className="like" aria-pressed={p.liked} aria-label={p.liked ? 'Unlike' : 'Like'} onClick={() => act.update(p.id, { liked: !p.liked }, false)}>{p.liked ? '♥' : '♡'}</button>
+            <button type="button" onClick={() => act.edit(p)}>Edit</button>
+            <button type="button" onClick={() => act.playlists(p.id)}>Playlists</button>
+            <button type="button" onClick={() => act.update(p.id, { archived: !p.archived })}>{p.archived ? 'Restore' : 'Archive'}</button>
+          </div>
+          <Pipeline big stage={p.stage} onSet={stage => act.update(p.id, { stage })} />
+          <div className="figs">
+            <div className="fig"><b>{s.total ? s.pct + '%' : '—'}</b><span>{s.total ? `${s.done} of ${s.total} milestones done` : 'No roadmap yet'}</span>
+              <div className="track" aria-hidden="true"><i style={{ width: s.pct + '%' }} /></div></div>
+            <div className="fig"><b className={s.open ? 'warn' : ''}>{s.open}</b><span>Open problems</span></div>
+            <div className="fig"><b>{fmtDate(s.last)}</b><span>Last updated</span></div>
+          </div>
+        </div>
+        <div className="cols">
+          <section>
+            <h3>Where I left off</h3>
+            <div className="stackf">
+              <textarea id="wlo" aria-label="Where I left off" placeholder="What were you in the middle of? What's the very next step?" value={wlo} onChange={e => setWlo(e.target.value)} />
+              <div><button type="button" className="pri" disabled={wlo.trim() === p.where_left_off} onClick={() => act.update(p.id, { where_left_off: wlo.trim() })}>Save note</button></div>
+            </div>
+            <h3 className="gap">Updates</h3>
+            <form className="stackf" onSubmit={async e => {
+              e.preventDefault(); if (!up.title.trim()) return
+              if (await act.addUpdate({ project_id: p.id, date: up.date || today(), version: up.version.trim(), title: up.title.trim(), body: up.body.trim() }))
+                setUp({ date: up.date, version: '', title: '', body: '' })
+            }}>
+              <div className="two">
+                <div><label htmlFor="u-date">Date</label><input type="date" id="u-date" required value={up.date} onChange={e => setUp({ ...up, date: e.target.value })} /></div>
+                <div><label htmlFor="u-ver">Version (optional)</label><input id="u-ver" maxLength={40} placeholder="v0.2" value={up.version} onChange={e => setUp({ ...up, version: e.target.value })} /></div>
+              </div>
+              <div><label htmlFor="u-title">What changed</label><input id="u-title" required maxLength={140} placeholder="Added search to the home screen" value={up.title} onChange={e => setUp({ ...up, title: e.target.value })} /></div>
+              <div><label htmlFor="u-body">Details (optional)</label><textarea id="u-body" value={up.body} onChange={e => setUp({ ...up, body: e.target.value })} /></div>
+              <div><button type="submit" className="pri">Add update</button></div>
+            </form>
+            <ul className="feed">
+              {ups.map(u => <li key={u.id}><div className="when">{fmtDate(toDate(u.date))}{u.version && ' · ' + u.version}</div><div className="t">{u.title}</div>{u.body && <div className="b">{u.body}</div>}</li>)}
+              {!ups.length && <li className="muted">No updates yet. Each dated update becomes part of the version history.</li>}
+            </ul>
+          </section>
+          <section>
+            <h3>Comments</h3>
+            <form className="stackf" onSubmit={async e => { e.preventDefault(); const t = cm.trim(); if (t && await act.addComment(p.id, t)) setCm('') }}>
+              <textarea id="c-body" required aria-label="Comment" placeholder="Write a comment" value={cm} onChange={e => setCm(e.target.value)} />
+              <div><button type="submit" className="pri">Post comment</button></div>
+            </form>
+            <ul className="feed">
+              {cms.map(c => <li key={c.id} className="c"><div><div className="when">{fmtDate(toDate(c.created_at))}</div><div className="b">{c.body}</div></div>
+                <button type="button" className="ghost" aria-label="Delete comment" onClick={() => confirm('Delete this comment?') && act.deleteComment(c.id)}>✕</button></li>)}
+              {!cms.length && <li className="muted c">No comments yet.</li>}
+            </ul>
+            <p className="note">Roadmap, Problems &amp; Solutions and Reminders come in the next steps.</p>
+          </section>
+        </div>
+      </div>
+    </main>
+  )
+}

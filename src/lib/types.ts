@@ -1,0 +1,31 @@
+export const STAGES = [
+  { key: 'idea', label: 'Idea', short: 'Idea' },
+  { key: 'planning', label: 'Planning', short: 'Plan' },
+  { key: 'building', label: 'Building', short: 'Build' },
+  { key: 'testing', label: 'Testing', short: 'Test' },
+  { key: 'launch', label: 'Launch', short: 'Launch' },
+  { key: 'public', label: 'Public', short: 'Public' },
+] as const
+
+export type Stage = (typeof STAGES)[number]['key']
+
+export interface Project {
+  id: string; user_id: string; name: string; description: string; stage: Stage
+  where_left_off: string; liked: boolean; archived: boolean; created_at: string; updated_at: string
+}
+export interface Playlist { id: string; name: string; description: string; created_at: string }
+export interface PlaylistProject { playlist_id: string; project_id: string; position: number }
+export interface Idea { id: string; text: string; promoted_project_id: string | null; created_at: string }
+export interface Comment { id: string; parent_type: 'project' | 'problem'; parent_id: string; body: string; created_at: string }
+export interface Update { id: string; project_id: string; date: string; version: string; title: string; body: string; created_at: string }
+export interface RoadmapItem { id: string; project_id: string; title: string; status: 'todo' | 'doing' | 'done'; is_milestone: boolean; priority: number; position: number; due_date: string | null }
+export interface Problem { id: string; project_id: string; title: string; severity: string; status: 'open' | 'investigating' | 'solved'; solution: string; created_at: string }
+export interface Reminder { id: string; project_id: string | null; remind_at: string; note: string; done: boolean }
+
+export interface Db {
+  projects: Project[]; playlists: Playlist[]; playlist_projects: PlaylistProject[]; ideas: Idea[]
+  comments: Comment[]; updates: Update[]; roadmap_items: RoadmapItem[]; problems: Problem[]; reminders: Reminder[]
+}
+export type Table = keyof Db
+export const TABLES: Table[] = ['projects', 'playlists', 'playlist_projects', 'ideas', 'comments', 'updates', 'roadmap_items', 'problems', 'reminders']
+export const emptyDb = (): Db => ({ projects: [], playlists: [], playlist_projects: [], ideas: [], comments: [], updates: [], roadmap_items: [], problems: [], reminders: [] })

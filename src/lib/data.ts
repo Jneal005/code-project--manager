@@ -1,0 +1,37 @@
+import { useCallback, useEffect, useState } from 'react'
+import { supabase } from './supabase'
+import { emptyDb, TABLES, type Db, type Table } from './types'
+
+/** Loads every table for the signed-in user and reloads a table after each change. */
+export function useDb(userId: string | null) {
+  const [db, setDb] = useState<Db>(emptyDb)
+  const [loaded, setLoaded] = useState(false)
+  const [error, setError] = useState('')
+
+  const load = useCallback(async (t: Table) => {
+    const { data, error } = await supabase!.from(t).select('*')
+    if (error) throw error
+    setDb(d => ({ ...d, [t]: data ?? [] }))
+  }, [])
+
+  useEffect(() => {
+    if (!userId || !supabase) return
+    let live = true
+    setLoaded(false)
+    Promise.all(TABLES.map(load))
+      .then(() => live && setLoaded(true))
+      .catch(e => live && setError(e.message || 'Could not load your data.'))
+    return () => { live = false }
+  }, [userId, load])
+
+  /** Run a write, then refresh the tables it touched. Returns true on success. */
+  const write = useCallback(async (tables: Table[], fn: () => PromiseLike<{ error: { message: string } | null }>) => {
+    const { error } = await fn()
+    if (error) { setError(error.message); return false }
+    setError('')
+    await Promise.all(tables.map(load)).catch(() => {})
+    return true
+  }, [load])
+
+  return { db, loaded, error, setError, write }
+}
