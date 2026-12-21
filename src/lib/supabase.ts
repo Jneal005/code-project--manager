@@ -1,7 +1,56 @@
 import { createClient } from '@supabase/supabase-js'
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+// The project URL and the publishable (anon) key are public by design:
+// every visitor's browser receives them. Privacy comes from the database's
+// row level security, not from hiding these. NEVER use the secret key here.
+//
+// Where the values come from, first match wins:
+//   1. VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY at build time (Vercel env vars)
+//   2. DEFAULT_URL / DEFAULT_KEY below
+//   3. Values pasted into the app's setup screen (saved in this browser)
+const DEFAULT_URL = ''
+const DEFAULT_KEY = ''
 
-export const configured = Boolean(url && key)
-export const supabase = configured ? createClient(url!, key!) : null
+const STORE = 'cpm.supabase'
+
+function saved(): { url?: string; key?: string } {
+  try { return JSON.parse(localStorage.getItem(STORE) || '{}') } catch { return {} }
+}
+
+/** Returns an error message if the key must not be used in a browser, else ''. */
+export function keyProblem(key: string): string {
+  const k = key.trim()
+  if (!k) return 'Paste the publishable key.'
+  if (k.startsWith('sb_secret_')) return 'That is the secret key. Use the publishable key (sb_publishable_...) instead.'
+  if (k.split('.').length === 3) {
+    try {
+      const role = JSON.parse(atob(k.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role
+      if (role === 'service_role') return 'That is the service_role (secret) key. Use the anon / publishable key instead.'
+    } catch { /* not a JWT we can read; let Supabase judge it */ }
+  }
+  return ''
+}
+
+export function urlProblem(url: string): string {
+  try { const u = new URL(url.trim()); return u.protocol === 'https:' ? '' : 'The URL should start with https://' }
+  catch { return 'Paste the Project URL, like https://abcd1234.supabase.co' }
+}
+
+export function saveConnection(url: string, key: string) {
+  localStorage.setItem(STORE, JSON.stringify({ url: url.trim().replace(/\/+$/, ''), key: key.trim() }))
+}
+export function clearConnection() { try { localStorage.removeItem(STORE) } catch { /* ignore */ } }
+
+// Each source is used only as a complete, valid pair, so a broken build-time
+// value can be fixed from the setup screen.
+const local = saved()
+const sources = [
+  { url: import.meta.env.VITE_SUPABASE_URL as string | undefined, key: import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined, setup: false },
+  { url: DEFAULT_URL, key: DEFAULT_KEY, setup: false },
+  { url: local.url, key: local.key, setup: true },
+]
+const pick = sources.find(s => s.url && s.key && !urlProblem(s.url) && !keyProblem(s.key))
+
+export const configured = Boolean(pick)
+export const fromSetupScreen = Boolean(pick?.setup)
+export const supabase = pick ? createClient(pick.url!.trim(), pick.key!.trim()) : null

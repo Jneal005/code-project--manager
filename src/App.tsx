@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { configured, supabase } from './lib/supabase'
+import { clearConnection, configured, fromSetupScreen, supabase } from './lib/supabase'
 import { useDb } from './lib/data'
 import type { Idea, Project, RoadmapItem, Update } from './lib/types'
 import { Library } from './components/Library'
@@ -120,6 +120,6 @@ export default function App() {
   }, [])
   if (!configured) return <><Header /><Setup /></>
   if (session === undefined) return <Header />
-  if (!session) return <><Header /><Login /></>
+  if (!session) return <><Header /><Login />{fromSetupScreen && <p className="band center-note"><button type="button" className="ghost" onClick={() => { clearConnection(); location.reload() }}>Change database connection</button></p>}</>
   return <Signed session={session} />
 }

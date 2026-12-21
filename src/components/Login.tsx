@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { keyProblem, saveConnection, supabase, urlProblem } from '../lib/supabase'
 
 export function Login() {
   const [email, setEmail] = useState('')
@@ -27,12 +27,29 @@ export function Login() {
 }
 
 export function Setup() {
+  const [url, setUrl] = useState('')
+  const [key, setKey] = useState('')
+  const [err, setErr] = useState('')
   return (
     <main className="band center">
       <div className="panel">
-        <h2>Almost there</h2>
-        <p>This app needs its Supabase keys. Add <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> to <code>.env.local</code> (or to your Vercel project's environment variables), then reload.</p>
-        <p className="muted">The README has the full setup steps.</p>
+        <h2>Connect your database</h2>
+        <p>Paste two values from Supabase: <b>Project Settings</b>, then <b>API Keys</b> / <b>Data API</b>.</p>
+        <form className="stackf" onSubmit={e => {
+          e.preventDefault()
+          const problem = urlProblem(url) || keyProblem(key)
+          if (problem) { setErr(problem); return }
+          saveConnection(url, key)
+          location.reload()
+        }}>
+          <div><label htmlFor="s-url">Project URL</label>
+            <input id="s-url" placeholder="https://abcd1234.supabase.co" autoComplete="off" value={url} onChange={e => setUrl(e.target.value)} /></div>
+          <div><label htmlFor="s-key">Publishable key</label>
+            <input id="s-key" placeholder="sb_publishable_..." autoComplete="off" spellCheck={false} value={key} onChange={e => setKey(e.target.value)} /></div>
+          <p className="muted">Never paste the secret key here. These two values are safe to share: your data stays private through sign-in.</p>
+          <div><button type="submit" className="pri">Connect</button></div>
+          {err && <p className="warn" role="alert">{err}</p>}
+        </form>
       </div>
     </main>
   )
