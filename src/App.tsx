@@ -10,6 +10,7 @@ import { PlaylistPicker } from './components/PlaylistPicker'
 import { Login, SetPassword, Setup } from './components/Login'
 import { Modal } from './components/Modal'
 import { Assistant } from './components/Assistant'
+import { ThemeToggle } from './components/ThemeToggle'
 import { REQUIRE_LOGIN } from './lib/config'
 
 export type Actions = ReturnType<typeof useActions>
@@ -109,13 +110,14 @@ function Header({ email, onNew, onPassword }: { email?: string; onNew?: () => vo
           <h1><a href="#">Code Project Management</a></h1>
           <p>Every project, from idea to public.</p>
         </div>
-        {onNew && <div className="ctl">
-          <button type="button" className="pri" onClick={onNew}>+ New project</button>
+        <div className="ctl">
+          <ThemeToggle />
+          {onNew && <button type="button" className="pri" onClick={onNew}>+ New project</button>}
           {onPassword && <>
             <button type="button" className="ghost light" onClick={onPassword}>Set password</button>
             <button type="button" className="ghost light" title={email} onClick={() => supabase!.auth.signOut()}>Sign out</button>
           </>}
-        </div>}
+        </div>
       </div>
     </header>
   )
