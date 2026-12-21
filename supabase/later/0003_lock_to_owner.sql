@@ -1,0 +1,17 @@
+-- 0003 (run only when you want the login back).
+-- Gives every row to the first user account, then removes open access so
+-- only signed-in owners see their own rows again. Then set REQUIRE_LOGIN = true
+-- in src/lib/config.ts and redeploy.
+
+do $$
+declare t text; owner uuid := (select id from auth.users order by created_at limit 1);
+begin
+  if owner is null then raise exception 'Create your user first (Authentication > Users > Add user).'; end if;
+  foreach t in array array['projects','playlists','playlist_projects','ideas','comments',
+                           'updates','roadmap_items','problems','reminders'] loop
+    execute format('update public.%I set user_id = %L where user_id is null', t, owner);
+    execute format('alter table public.%I alter column user_id set not null', t);
+    execute format('drop policy if exists "open access" on public.%I', t);
+    execute format('revoke insert, update, delete on public.%I from anon', t);
+  end loop;
+end $$;

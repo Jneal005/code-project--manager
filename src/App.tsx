@@ -9,6 +9,7 @@ import { ProjectForm, type FormState, type ProjectFields } from './components/Pr
 import { PlaylistPicker } from './components/PlaylistPicker'
 import { Login, SetPassword, Setup } from './components/Login'
 import { Modal } from './components/Modal'
+import { REQUIRE_LOGIN } from './lib/config'
 
 export type Actions = ReturnType<typeof useActions>
 
@@ -73,8 +74,8 @@ function useActions(write: ReturnType<typeof useDb>['write'], setForm: (f: FormS
   }), [write, setForm, setPicker, sb])
 }
 
-function Signed({ session }: { session: Session }) {
-  const { db, loaded, error, setError, write } = useDb(session.user.id)
+function Signed({ session }: { session: Session | null }) {
+  const { db, loaded, error, setError, write } = useDb(session ? session.user.id : 'open')
   const [form, setForm] = useState<FormState>(null)
   const [picker, setPicker] = useState<string | null>(null)
   const [pwOpen, setPwOpen] = useState(false)
@@ -86,7 +87,7 @@ function Signed({ session }: { session: Session }) {
 
   return (
     <>
-      <Header email={session.user.email} onNew={act.create} onPassword={() => setPwOpen(true)} />
+      <Header email={session?.user.email} onNew={act.create} onPassword={session ? () => setPwOpen(true) : undefined} />
       {error && <p className="band err" role="alert">{error} <button type="button" className="ghost" onClick={() => setError('')}>Dismiss</button></p>}
       {projectId ? <ProjectPage db={db} id={projectId} loaded={loaded} act={act} /> : <Library db={db} loaded={loaded} view={view} act={act} />}
       <ProjectForm state={form} onClose={closeForm} onSave={f => act.saveProject(f, form)} />
@@ -108,8 +109,10 @@ function Header({ email, onNew, onPassword }: { email?: string; onNew?: () => vo
         </div>
         {onNew && <div className="ctl">
           <button type="button" className="pri" onClick={onNew}>+ New project</button>
-          <button type="button" className="ghost light" onClick={onPassword}>Set password</button>
-          <button type="button" className="ghost light" title={email} onClick={() => supabase!.auth.signOut()}>Sign out</button>
+          {onPassword && <>
+            <button type="button" className="ghost light" onClick={onPassword}>Set password</button>
+            <button type="button" className="ghost light" title={email} onClick={() => supabase!.auth.signOut()}>Sign out</button>
+          </>}
         </div>}
       </div>
     </header>
@@ -125,6 +128,7 @@ export default function App() {
     return () => data.subscription.unsubscribe()
   }, [])
   if (!configured) return <><Header /><Setup /></>
+  if (!REQUIRE_LOGIN) return <Signed session={null} />
   if (session === undefined) return <Header />
   if (!session) return <><Header /><Login />{fromSetupScreen && <p className="band center-note"><button type="button" className="ghost" onClick={() => { clearConnection(); location.reload() }}>Change database connection</button></p>}</>
   return <Signed session={session} />
