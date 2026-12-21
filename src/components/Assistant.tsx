@@ -9,7 +9,7 @@ interface Turn extends ChatMessage { suggestions?: Suggestion[]; added?: boolean
 
 const STARTERS = ['What should I work on today?', 'What is the best next step for this project?', 'Which project has the most momentum?']
 
-/** Floating "Ask Claude" button and chat panel. Claude can propose roadmap steps; J adds them with one tap. */
+/** Floating "Ask AI" button and chat panel. The AI can propose roadmap steps; J adds them with one tap. */
 export function Assistant({ db, projectId, act }: { db: Db; projectId: string | null; act: Actions }) {
   const [open, setOpen] = useState(false)
   const [pass, setPass] = useState(savedPasscode)
@@ -40,7 +40,7 @@ export function Assistant({ db, projectId, act }: { db: Db; projectId: string | 
     const next: Turn[] = [...turns, { role: 'user', content: t }]
     setTurns(next); setDraft(''); setErr(''); setBusy(true)
     try {
-      // Suggestions are folded into the text Claude sees, so it remembers what it proposed.
+      // Suggestions are folded into the text the AI sees, so it remembers what it proposed.
       const history: ChatMessage[] = next.map(m => ({ role: m.role, content: m.content + (m.suggestions?.length
         ? '\n\n[Suggested steps: ' + m.suggestions.map((s, i) => `"${s.title}" for ${nameOf(s.project_id)}${m.added?.[i] ? ' (J added it)' : ''}`).join('; ') + ']' : '') }))
       const r = await askAssistant(pass, history, buildContext(db, focus || null))
@@ -62,12 +62,12 @@ export function Assistant({ db, projectId, act }: { db: Db; projectId: string | 
     if (ok) setTurns(ts => ts.map((t, i) => i === ti ? { ...t, added: t.added!.map((a, j) => j === si ? true : a) } : t))
   }
 
-  if (!open) return <button type="button" className="pri ai-fab" onClick={() => setOpen(true)}>✦ Ask Claude</button>
+  if (!open) return <button type="button" className="pri ai-fab" onClick={() => setOpen(true)}>✦ Ask AI</button>
 
   return (
-    <aside className="ai-panel" role="dialog" aria-label="Claude assistant">
+    <aside className="ai-panel" role="dialog" aria-label="AI assistant">
       <div className="ai-head">
-        <b>✦ Claude</b>
+        <b>✦ AI assistant</b>
         <select aria-label="Talking about" value={focus} onChange={e => setFocus(e.target.value)}>
           <option value="">All projects</option>
           {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -78,7 +78,7 @@ export function Assistant({ db, projectId, act }: { db: Db; projectId: string | 
 
       {!pass ? (
         <form className="ai-pass" onSubmit={e => { e.preventDefault(); const p = passDraft.trim(); if (!p) return; savePasscode(p); setPass(p); setPassDraft(''); setErr('') }}>
-          <p>Enter the assistant passcode. It keeps strangers who find this site from using your Claude credits. This browser remembers it.</p>
+          <p>Enter the assistant passcode. It keeps strangers who find this site from using up your free AI allowance. This browser remembers it.</p>
           <label htmlFor="ai-pass">Passcode</label>
           <input id="ai-pass" type="password" autoComplete="current-password" value={passDraft} onChange={e => setPassDraft(e.target.value)} autoFocus />
           {err && <p className="ai-err" role="alert">{err}</p>}
@@ -112,7 +112,7 @@ export function Assistant({ db, projectId, act }: { db: Db; projectId: string | 
         </div>
         {err && <p className="ai-err" role="alert">{err}</p>}
         <form className="ai-input" onSubmit={e => { e.preventDefault(); send(draft) }}>
-          <textarea ref={input} aria-label="Message Claude" rows={2} maxLength={4000} placeholder={focus ? `Ask about ${nameOf(focus)}…` : 'Ask about your projects…'}
+          <textarea ref={input} aria-label="Message the assistant" rows={2} maxLength={4000} placeholder={focus ? `Ask about ${nameOf(focus)}…` : 'Ask about your projects…'}
             value={draft} onChange={e => setDraft(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(draft) } }} />
           <button type="submit" className="pri" disabled={busy || !draft.trim()}>Send</button>

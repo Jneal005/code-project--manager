@@ -9,7 +9,7 @@ export const savedPasscode = () => { try { return localStorage.getItem(PASS_KEY)
 export const savePasscode = (p: string) => { try { p ? localStorage.setItem(PASS_KEY, p) : localStorage.removeItem(PASS_KEY) } catch { /* ignore */ } }
 
 /**
- * A compact snapshot of J's real data for Claude to read. Archived projects
+ * A compact snapshot of J's real data for the AI to read. Archived projects
  * are left out, and long lists are trimmed so a request stays small.
  */
 export function buildContext(db: Db, focusId: string | null) {

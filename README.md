@@ -12,7 +12,7 @@ Built with React + TypeScript (Vite) and Supabase (database + sign-in). Hosted o
 - Likes, comments, playlists
 - Idea inbox: capture one-line ideas and promote them to projects
 - Project page: details, "where I left off" note, dated updates (version history), comments
-- Ask Claude: a chat button on every page. Claude reads your project data, answers questions like
+- Ask AI: a chat button on every page. The AI (Google Gemini, free tier) reads your project data, answers questions like
   "what should I work on today?", and suggests next steps you can add to a project's roadmap with one tap
 - Roadmap: steps and milestones with status, priority, due dates and ordering; a "Next up" pick; a milestone timeline. Progress bars come from completed milestones
 
@@ -54,21 +54,24 @@ create your user in Supabase (**Authentication > Users > Add user**, tick Auto C
 `supabase/later/0003_lock_to_owner.sql`, set `REQUIRE_LOGIN = true` in `src/lib/config.ts`, and push.
 Real multi-user accounts are on the Later list.
 
-## Claude assistant setup
+## AI assistant setup (free)
 
-The assistant runs in a Vercel server function (`api/assistant.ts`). The Claude API key lives only
-there, as a Vercel environment variable, so it never reaches the browser or this public repo.
-Because the site has no login, the assistant asks for a passcode so strangers can't spend your credits.
+The assistant runs in a Vercel server function (`api/assistant.ts`) and uses Google's Gemini API
+free tier. The key lives only there, as a Vercel environment variable, so it never reaches the
+browser or this public repo. Because the site has no login, the assistant also asks for a passcode
+so strangers can't use up your free daily allowance. The free tier has no billing attached, so the
+worst case is hitting the limit, not a bill. Google may use free-tier prompts to improve its products.
 
-1. Get an API key at platform.claude.com: **Settings > API keys > Create key**. Add a few dollars of
-   credit under **Billing**, and set a low monthly **spend limit** (Settings > Limits).
+1. Get a free key at aistudio.google.com: sign in with a Google account, click **Get API key >
+   Create API key**, and copy it. Don't add billing.
 2. In Vercel: **Project > Settings > Environment Variables**, add
-   - `ANTHROPIC_API_KEY` = the key (mark it Sensitive)
+   - `GEMINI_API_KEY` = the key (mark it Sensitive)
    - `ASSISTANT_PASSCODE` = any passcode you make up (mark it Sensitive)
 3. **Deployments > ⋯ on the latest > Redeploy** so the function picks them up.
-4. Open the site, click **✦ Ask Claude**, and enter the passcode once per browser.
+4. Open the site, click **✦ Ask AI**, and enter the passcode once per browser.
 
-Model: `claude-opus-5-5` at low effort. Change `MODEL` in `api/assistant.ts` to use another.
+Model: `gemini-3.8-flash`. To switch, add `GEMINI_MODEL` in Vercel (e.g. `gemini-3.5-flash-lite`
+for higher free limits) and redeploy. Your current limits are at aistudio.google.com/rate-limit.
 
 ## Local development
 

@@ -1,17 +1,19 @@
 // Vercel server function: POST /api/assistant
 //
 // This file runs on Vercel's servers, never in the browser. It is the only
-// place that holds the Claude API key (ANTHROPIC_API_KEY), so the key never
-// reaches visitors or the public GitHub repo.
+// place that holds the AI key (GEMINI_API_KEY, from Google AI Studio's free
+// tier), so the key never reaches visitors or the public GitHub repo.
 //
 // Protection, because the site has no login:
 //   1. ASSISTANT_PASSCODE: every request must carry the passcode J set in Vercel.
 //   2. A small per-server request limit, and size limits on what can be sent.
-//   3. A monthly spend limit on the API key itself (set in the Claude Console).
-import Anthropic from '@anthropic-ai/sdk'
+//   3. The free tier has no billing, so the worst case is hitting Google's
+//      daily request limit, not a bill.
+import { ApiError, GoogleGenAI } from '@google/genai'
 import { timingSafeEqual } from 'node:crypto'
 
-const MODEL = 'claude-opus-5-5'
+// Set GEMINI_MODEL in Vercel to switch models without a code change.
+const MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash'
 const MAX_MESSAGES = 30
 const MAX_MESSAGE_CHARS = 4000
 const MAX_CONTEXT_CHARS = 60000
@@ -86,7 +88,7 @@ function rateLimited(now = Date.now()) {
 
 /** Checks the request and returns clean values, or throws HttpError. */
 export function parseRequest(body: unknown, env: { passcode?: string; apiKey?: string }) {
-  if (!env.apiKey) throw new HttpError(503, 'The assistant is not set up yet: add ANTHROPIC_API_KEY in Vercel, then redeploy.')
+  if (!env.apiKey) throw new HttpError(503, 'The assistant is not set up yet: add GEMINI_API_KEY in Vercel, then redeploy.')
   if (!env.passcode) throw new HttpError(503, 'The assistant is not set up yet: add ASSISTANT_PASSCODE in Vercel, then redeploy.')
   const b = (body ?? {}) as Record<string, unknown>
   if (typeof b.passcode !== 'string' || !samePasscode(b.passcode, env.passcode)) throw new HttpError(401, 'Wrong passcode.')
@@ -125,29 +127,23 @@ function projectIdsIn(context: string) {
   } catch { return new Set<string>() }
 }
 
-export async function ask(client: Anthropic, messages: ChatMessage[], context: string): Promise<AssistantReply> {
+export async function ask(ai: GoogleGenAI, messages: ChatMessage[], context: string): Promise<AssistantReply> {
   const today = new Date().toISOString().slice(0, 10)
-  // The project data goes in front of the conversation as the first user turn
-  // so the system prompt stays the same on every request.
-  const convo: Anthropic.Beta.BetaMessageParam[] = [
+  // The project data goes in front of the conversation as the first user turn.
+  const turns: ChatMessage[] = [
     { role: 'user', content: `Today is ${today}. Here is my current project data:\n${context || '{}'}` },
     { role: 'assistant', content: 'Got it. I have your project data.' },
     ...messages,
   ]
-  const res = await client.beta.messages.create({
+  const res = await ai.models.generateContent({
     model: MODEL,
-    max_tokens: 16000,
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    output_config: { effort: 'low', format: { type: 'json_schema', schema: OUTPUT_SCHEMA } },
-    system: SYSTEM,
-    messages: convo,
+    contents: turns.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+    config: { systemInstruction: SYSTEM, responseMimeType: 'application/json', responseJsonSchema: OUTPUT_SCHEMA, maxOutputTokens: 8192 },
   })
-  if (res.stop_reason === 'refusal') return { reply: "Sorry, I can't help with that one. Try asking another way.", suggestions: [] }
-  const text = res.content.flatMap(b => (b.type === 'text' ? [b.text] : [])).join('')
+  const text = res.text ?? ''
   let parsed: { reply?: unknown; suggestions?: unknown }
   try { parsed = JSON.parse(text) } catch {
-    return { reply: res.stop_reason === 'max_tokens' ? 'My answer got cut off. Try a narrower question.' : text || 'I had no answer.', suggestions: [] }
+    return { reply: text ? 'My answer came back garbled. Try asking again.' : "Sorry, I couldn't answer that one. Try asking another way.", suggestions: [] }
   }
   return { reply: typeof parsed.reply === 'string' ? parsed.reply : '', suggestions: cleanSuggestions(parsed.suggestions, projectIdsIn(context)) }
 }
@@ -159,16 +155,20 @@ export async function POST(request: Request): Promise<Response> {
   try {
     let body: unknown
     try { body = await request.json() } catch { throw new HttpError(400, 'The request was not valid JSON.') }
-    const { messages, context } = parseRequest(body, { passcode: process.env.ASSISTANT_PASSCODE, apiKey: process.env.ANTHROPIC_API_KEY })
+    const { messages, context } = parseRequest(body, { passcode: process.env.ASSISTANT_PASSCODE, apiKey: process.env.GEMINI_API_KEY })
     if (rateLimited()) throw new HttpError(429, 'Too many messages in a short time. Wait a few minutes and try again.')
-    const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
-    return json(200, await ask(client, messages, context))
+    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
+    return json(200, await ask(ai, messages, context))
   } catch (e) {
     if (e instanceof HttpError) return json(e.status, { error: e.message })
-    if (e instanceof Anthropic.AuthenticationError) return json(502, { error: 'Claude rejected the API key. Check ANTHROPIC_API_KEY in Vercel.' })
-    if (e instanceof Anthropic.PermissionDeniedError) return json(502, { error: 'The API key is not allowed to do this. Check the key in the Claude Console.' })
-    if (e instanceof Anthropic.RateLimitError) return json(429, { error: 'Claude is busy or the spend limit was reached. Try again later.' })
-    if (e instanceof Anthropic.APIError) return json(502, { error: `Claude had a problem (${e.status ?? 'network'}). Try again.` })
+    if (e instanceof ApiError) {
+      console.error('Gemini error', e.status, e.message)
+      if (e.status === 429) return json(429, { error: 'The free AI limit is used up for now. Wait a minute (or until tomorrow if the daily limit is hit) and try again.' })
+      if (e.status === 400 && /api key/i.test(e.message)) return json(502, { error: 'Google rejected the key. Check GEMINI_API_KEY in Vercel.' })
+      if (e.status === 401 || e.status === 403) return json(502, { error: 'Google rejected the key. Check GEMINI_API_KEY in Vercel.' })
+      if (e.status === 404) return json(502, { error: `The AI model "${MODEL}" was not found. Set GEMINI_MODEL in Vercel to a current model name.` })
+      return json(502, { error: `The AI service had a problem (${e.status}). Try again.` })
+    }
     console.error(e)
     return json(500, { error: 'Something went wrong on the server.' })
   }
