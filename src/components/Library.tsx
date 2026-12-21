@@ -1,14 +1,17 @@
 import { useState } from 'react'
 import type { Actions } from '../App'
-import { STAGES, type Db } from '../lib/types'
+import { STAGES, type Db, type Stage } from '../lib/types'
 import { stats } from '../lib/util'
 import { ProjectCard } from './ProjectCard'
+import { StageIcon } from './StageIcon'
+import { StageTabs, type StageTab } from './StageTabs'
 
 export function Library({ db, loaded, view, act }: { db: Db; loaded: boolean; view: 'grid' | 'board'; act: Actions }) {
   const [pl, setPl] = useState('all')
   const [q, setQ] = useState('')
   const [arch, setArch] = useState(false)
   const [idea, setIdea] = useState('')
+  const [stage, setStage] = useState<StageTab>('all')
 
   const playlist = pl === 'all' ? null : db.playlists.find(l => l.id === pl) ?? null
   const pls = [...db.playlists].sort((a, b) => a.created_at.localeCompare(b.created_at))
@@ -17,6 +20,9 @@ export function Library({ db, loaded, view, act }: { db: Db; loaded: boolean; vi
   const term = q.trim().toLowerCase()
   if (term) ps = ps.filter(p => (p.name + ' ' + p.description).toLowerCase().includes(term))
   ps = ps.map(p => ({ p, t: +(stats(db, p).last ?? 0) })).sort((a, b) => b.t - a.t).map(x => x.p)
+  const counts = Object.fromEntries(STAGES.map(s => [s.key, ps.filter(p => p.stage === s.key).length])) as Record<Stage, number>
+  const shown = stage === 'all' ? ps : ps.filter(p => p.stage === stage)
+  const stageInfo = STAGES.find(s => s.key === stage)
   const ideas = db.ideas.filter(i => !i.promoted_project_id).sort((a, b) => b.created_at.localeCompare(a.created_at))
 
   return (
@@ -72,18 +78,27 @@ export function Library({ db, loaded, view, act }: { db: Db; loaded: boolean; vi
             : !db.projects.length ? (
               <div className="empty"><h2>Your library is empty</h2><p className="muted">Add your first project, or capture an idea above and promote it later.</p>
                 <button type="button" className="pri" onClick={() => act.create()}>+ New project</button></div>
-            ) : view === 'board' ? (
-              <div className="board">
-                {STAGES.map(s => { const c = ps.filter(p => p.stage === s.key); return (
-                  <section key={s.key} className="col" aria-label={s.label}>
-                    <h3>{s.label} <span>{c.length}</span></h3>
-                    {c.map(p => <ProjectCard key={p.id} db={db} p={p} act={act} />)}
-                    {!c.length && <p className="muted">Nothing here yet</p>}
-                  </section>) })}
-              </div>
-            ) : ps.length ? (
-              <div className="grid">{ps.map(p => <ProjectCard key={p.id} db={db} p={p} act={act} />)}</div>
-            ) : <div className="empty"><h2>No matches</h2><p className="muted">Try another search or playlist, or show archived projects.</p></div>}
+            ) : <>
+              <StageTabs value={stage} counts={counts} total={ps.length} onChange={setStage} />
+              {stage === 'all' && view === 'board' ? (
+                <div className="board">
+                  {STAGES.map(s => { const c = ps.filter(p => p.stage === s.key); return (
+                    <section key={s.key} className="col" aria-label={s.label}>
+                      <button type="button" className="col-head" title={`Show all ${s.label} projects`} onClick={() => setStage(s.key)}>
+                        <span className="ch3"><StageIcon stage={s.key} size={18} /> {s.label} <span className="n">{c.length}</span></span>
+                        <span className="more">Expand</span>
+                      </button>
+                      {c.map(p => <ProjectCard key={p.id} db={db} p={p} act={act} />)}
+                      {!c.length && <p className="muted">Nothing here yet</p>}
+                    </section>) })}
+                </div>
+              ) : shown.length ? <>
+                {stageInfo && <div className="stage-head"><StageIcon stage={stageInfo.key} size={24} /><h2>{stageInfo.label}</h2><span className="muted">{shown.length} project{shown.length === 1 ? '' : 's'}</span></div>}
+                <div className="grid">{shown.map(p => <ProjectCard key={p.id} db={db} p={p} act={act} />)}</div>
+              </> : stage !== 'all'
+                ? <div className="empty"><h2>No {stageInfo?.label} projects</h2><p className="muted">Pick another tab, or click All.</p></div>
+                : <div className="empty"><h2>No matches</h2><p className="muted">Try another search or playlist, or show archived projects.</p></div>}
+            </>}
         </div>
       </section>
     </>
