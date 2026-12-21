@@ -1,9 +1,21 @@
 -- Adds J's 24 projects (message of 2026-12-21), the 5 lane playlists, and each
--- listed next step as the first roadmap step. Run AFTER migrations/0003.
+-- listed next step as the first roadmap step. Includes migration 0003 at the top,
+-- so this one file is all you need to paste.
 -- Safe to run more than once: it never deletes, and it only fills in a project
 -- that has no lane yet, so edits made in the app are kept.
 
 begin;
+
+-- ===== Migration 0003 (same as migrations/0003_lanes_and_details.sql) =====
+alter table public.projects
+  add column if not exists lane text check (lane in ('now','next','later','parked','dropped')),
+  add column if not exists lane_position int,
+  add column if not exists lane_suggested boolean not null default false,
+  add column if not exists focus_role text check (focus_role in ('main','side','background')),
+  add column if not exists key_features text not null default '',
+  add column if not exists status_note text not null default '',
+  add column if not exists notes text not null default '';
+
 
 -- Existing rows from the first seed, renamed to how J spells them now.
 update public.projects set name = 'Galaxt' where name = 'galaxt' and not exists (select 1 from public.projects where name = 'Galaxt');

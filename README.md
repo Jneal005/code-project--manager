@@ -46,10 +46,9 @@ Never reset data: change the schema with a new migration file that keeps existin
    **Project Settings > API**. Deploy.
 4. Run `supabase/migrations/0002_open_access.sql` in the SQL Editor (no login for now).
 5. Run `supabase/seed.sql` to add the starting projects.
-6. Run `supabase/migrations/0003_lanes_and_details.sql` (priority lanes, status, key features,
-   notes), then `supabase/seed_2026-12-21_lanes.sql` (J's 24 projects, the Now / Next / Later /
-   Parked / Dropped playlists, and each listed next step as the first roadmap step). Both are safe
-   to run twice.
+6. Run `supabase/seed_2026-12-21_lanes.sql`. It first applies migration 0003 (priority lanes,
+   status, key features, notes), then adds J's 24 projects, the Now / Next / Later / Parked /
+   Dropped playlists, and each listed next step as the first roadmap step. Safe to run twice.
 
 **Priority lanes:** each project can sit in one lane (Now, Next, Later, Parked, Dropped). Change it
 with **Edit > Priority lane**: the project moves to the end of that lane and into the matching
