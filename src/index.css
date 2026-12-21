@@ -5,8 +5,8 @@ body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple
 h1,h2,h3{font-family:"Space Grotesk",Inter,system-ui,sans-serif;font-weight:600;line-height:1.1;margin:0}
 p{margin:0}
 a{color:inherit}
-.band{padding-block:clamp(16px,2.5vw,28px);padding-inline:max(4vw,16px)}
-.in{max-width:1240px;margin-inline:auto}
+.band{padding-block:clamp(16px,2.5vw,28px);padding-inline:clamp(16px,2vw,32px)}
+.in{max-width:none;margin-inline:0}
 .muted{color:var(--mut)}
 button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
 button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;white-space:nowrap}
