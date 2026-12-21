@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { configured, supabase } from './lib/supabase'
 import { useDb } from './lib/data'
-import type { Idea, Project, Update } from './lib/types'
+import type { Idea, Project, RoadmapItem, Update } from './lib/types'
 import { Library } from './components/Library'
 import { ProjectPage } from './components/ProjectPage'
 import { ProjectForm, type FormState, type ProjectFields } from './components/ProjectForm'
@@ -51,6 +51,23 @@ function useActions(write: ReturnType<typeof useDb>['write'], setForm: (f: FormS
       : sb.from('playlist_projects').delete().eq('playlist_id', playlist_id).eq('project_id', project_id)),
     addUpdate: (u: Omit<Update, 'id' | 'created_at'>) => write(['updates'], () => sb.from('updates').insert(u)),
     addComment: (parent_id: string, body: string) => write(['comments'], () => sb.from('comments').insert({ parent_type: 'project', parent_id, body })),
+    addRoadmap: async (r: Omit<RoadmapItem, 'id' | 'status'>) => {
+      const ok = await write(['roadmap_items'], () => sb.from('roadmap_items').insert(r))
+      if (ok) await write(['projects'], () => sb.from('projects').update({ updated_at: now() }).eq('id', r.project_id))
+      return ok
+    },
+    /** touch=true counts the change as work on the project ("last updated"). */
+    updateRoadmap: async (r: RoadmapItem, patch: Partial<RoadmapItem>, touch = true) => {
+      const ok = await write(['roadmap_items'], () => sb.from('roadmap_items').update(patch).eq('id', r.id))
+      if (ok && touch) await write(['projects'], () => sb.from('projects').update({ updated_at: now() }).eq('id', r.project_id))
+      return ok
+    },
+    deleteRoadmap: (id: string) => write(['roadmap_items'], () => sb.from('roadmap_items').delete().eq('id', id)),
+    /** Swap two neighbours. Positions are rewritten from their list index so ties can't stick. */
+    swapRoadmap: async (a: RoadmapItem, b: RoadmapItem, ia: number, ib: number) => {
+      const ok = await write([], () => sb.from('roadmap_items').update({ position: ib }).eq('id', a.id))
+      return ok && write(['roadmap_items'], () => sb.from('roadmap_items').update({ position: ia }).eq('id', b.id))
+    },
     deleteComment: (id: string) => write(['comments'], () => sb.from('comments').delete().eq('id', id)),
   }), [write, setForm, setPicker, sb])
 }

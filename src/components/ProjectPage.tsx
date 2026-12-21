@@ -3,6 +3,7 @@ import type { Actions } from '../App'
 import type { Db } from '../lib/types'
 import { fmtDate, stageLabel, stats, toDate, today } from '../lib/util'
 import { Pipeline } from './Pipeline'
+import { Roadmap } from './Roadmap'
 
 export function ProjectPage({ db, id, loaded, act }: { db: Db; id: string; loaded: boolean; act: Actions }) {
   const p = db.projects.find(x => x.id === id)
@@ -42,6 +43,7 @@ export function ProjectPage({ db, id, loaded, act }: { db: Db; id: string; loade
             <div className="fig"><b>{fmtDate(s.last)}</b><span>Last updated</span></div>
           </div>
         </div>
+        <Roadmap db={db} projectId={p.id} act={act} />
         <div className="cols">
           <section>
             <h3>Where I left off</h3>
@@ -79,7 +81,7 @@ export function ProjectPage({ db, id, loaded, act }: { db: Db; id: string; loade
                 <button type="button" className="ghost" aria-label="Delete comment" onClick={() => confirm('Delete this comment?') && act.deleteComment(c.id)}>✕</button></li>)}
               {!cms.length && <li className="muted c">No comments yet.</li>}
             </ul>
-            <p className="note">Roadmap, Problems &amp; Solutions and Reminders come in the next steps.</p>
+            <p className="note">Problems &amp; Solutions, Reminders and the AI roadmap come in the next steps.</p>
           </section>
         </div>
       </div>

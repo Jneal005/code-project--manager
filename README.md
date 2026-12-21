@@ -12,6 +12,7 @@ Built with React + TypeScript (Vite) and Supabase (database + sign-in). Hosted o
 - Likes, comments, playlists
 - Idea inbox: capture one-line ideas and promote them to projects
 - Project page: details, "where I left off" note, dated updates (version history), comments
+- Roadmap: steps and milestones with status, priority, due dates and ordering; a "Next up" pick; a milestone timeline. Progress bars come from completed milestones
 
 Progress comes only from completed roadmap milestones, and open problems from the problems table.
 Nothing is a manual number.
@@ -56,4 +57,4 @@ npm run dev
 
 ## Coming next
 
-Roadmap + AI roadmap, Problems & Solutions center, Reminders, pop-up AI assistant.
+AI roadmap, Problems & Solutions center, Reminders, pop-up AI assistant.
