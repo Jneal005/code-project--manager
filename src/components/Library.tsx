@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import type { Actions } from '../App'
-import { STAGES, type Db, type Stage } from '../lib/types'
+import { STAGES, type Db } from '../lib/types'
 import { stats } from '../lib/util'
 import { ProjectCard } from './ProjectCard'
 import { StageIcon } from './StageIcon'
 import { StageTabs, type StageTab } from './StageTabs'
+import type { Stage } from '../lib/types'
 
 export function Library({ db, loaded, view, act }: { db: Db; loaded: boolean; view: 'grid' | 'board'; act: Actions }) {
   const [pl, setPl] = useState('all')
@@ -20,10 +21,10 @@ export function Library({ db, loaded, view, act }: { db: Db; loaded: boolean; vi
   const term = q.trim().toLowerCase()
   if (term) ps = ps.filter(p => (p.name + ' ' + p.description).toLowerCase().includes(term))
   ps = ps.map(p => ({ p, t: +(stats(db, p).last ?? 0) })).sort((a, b) => b.t - a.t).map(x => x.p)
+  const ideas = db.ideas.filter(i => !i.promoted_project_id).sort((a, b) => b.created_at.localeCompare(a.created_at))
   const counts = Object.fromEntries(STAGES.map(s => [s.key, ps.filter(p => p.stage === s.key).length])) as Record<Stage, number>
   const shown = stage === 'all' ? ps : ps.filter(p => p.stage === stage)
   const stageInfo = STAGES.find(s => s.key === stage)
-  const ideas = db.ideas.filter(i => !i.promoted_project_id).sort((a, b) => b.created_at.localeCompare(a.created_at))
 
   return (
     <>
