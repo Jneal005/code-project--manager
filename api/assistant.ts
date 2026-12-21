@@ -1,0 +1,175 @@
+// Vercel server function: POST /api/assistant
+//
+// This file runs on Vercel's servers, never in the browser. It is the only
+// place that holds the Claude API key (ANTHROPIC_API_KEY), so the key never
+// reaches visitors or the public GitHub repo.
+//
+// Protection, because the site has no login:
+//   1. ASSISTANT_PASSCODE: every request must carry the passcode J set in Vercel.
+//   2. A small per-server request limit, and size limits on what can be sent.
+//   3. A monthly spend limit on the API key itself (set in the Claude Console).
+import Anthropic from '@anthropic-ai/sdk'
+import { timingSafeEqual } from 'node:crypto'
+
+const MODEL = 'claude-opus-5-5'
+const MAX_MESSAGES = 30
+const MAX_MESSAGE_CHARS = 4000
+const MAX_CONTEXT_CHARS = 60000
+const LIMIT_PER_WINDOW = 40
+const WINDOW_MS = 10 * 60 * 1000
+
+export interface ChatMessage { role: 'user' | 'assistant'; content: string }
+export interface Suggestion { project_id: string; title: string; is_milestone: boolean; priority: number; due_date: string | null; why: string }
+export interface AssistantReply { reply: string; suggestions: Suggestion[] }
+
+const SYSTEM = `You are the assistant inside J's "Code Project Management" app, a hub for J's software projects.
+You talk with J about their projects: where each one stands, what to build next, how best to approach it, and what is blocking it.
+
+You receive a JSON snapshot of J's real data (projects, stages, roadmap steps, recent updates, open problems, "where I left off" notes) and, when set, the project J is looking at.
+Base every claim on that data. If something is not in the data, say you don't know rather than guessing. Never invent progress numbers.
+
+When a concrete next step would help, put it in "suggestions" so J can add it to that project's roadmap with one tap. Rules for suggestions:
+- Only suggest steps for projects in the data, using their exact "id" as project_id.
+- Each title is a short action J can do (under 80 characters), not a duplicate of an existing roadmap step.
+- priority: 3 high, 2 medium, 1 low, 0 none. is_milestone true only for a meaningful finished outcome (milestones drive the progress bar).
+- due_date is YYYY-MM-DD or null; set one only when J mentions timing.
+- "why" is one short sentence.
+- Suggest at most 5, and none when J is just chatting or asking a question that does not need new steps.
+Nothing is added until J taps "Add to roadmap", so present suggestions as proposals.
+
+For "what should I work on today?", rank using deadlines (overdue and soonest due steps), momentum (steps in progress, recent updates), and blockers (open problems), and say why.
+Write "reply" in plain, friendly sentences. J is learning, so explain briefly when it helps. Keep it short: a few sentences or a short list.`
+
+const OUTPUT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['reply', 'suggestions'],
+  properties: {
+    reply: { type: 'string', description: 'What to say to J.' },
+    suggestions: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['project_id', 'title', 'is_milestone', 'priority', 'due_date', 'why'],
+        properties: {
+          project_id: { type: 'string' },
+          title: { type: 'string' },
+          is_milestone: { type: 'boolean' },
+          priority: { type: 'integer', enum: [0, 1, 2, 3] },
+          due_date: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+          why: { type: 'string' },
+        },
+      },
+    },
+  },
+} as const
+
+export class HttpError extends Error {
+  status: number
+  constructor(status: number, message: string) { super(message); this.status = status }
+}
+
+/** Compare without leaking how many characters matched. */
+function samePasscode(given: string, expected: string) {
+  const a = Buffer.from(given), b = Buffer.from(expected)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
+const hits: number[] = []
+function rateLimited(now = Date.now()) {
+  while (hits.length && now - hits[0] > WINDOW_MS) hits.shift()
+  if (hits.length >= LIMIT_PER_WINDOW) return true
+  hits.push(now)
+  return false
+}
+
+/** Checks the request and returns clean values, or throws HttpError. */
+export function parseRequest(body: unknown, env: { passcode?: string; apiKey?: string }) {
+  if (!env.apiKey) throw new HttpError(503, 'The assistant is not set up yet: add ANTHROPIC_API_KEY in Vercel, then redeploy.')
+  if (!env.passcode) throw new HttpError(503, 'The assistant is not set up yet: add ASSISTANT_PASSCODE in Vercel, then redeploy.')
+  const b = (body ?? {}) as Record<string, unknown>
+  if (typeof b.passcode !== 'string' || !samePasscode(b.passcode, env.passcode)) throw new HttpError(401, 'Wrong passcode.')
+  if (!Array.isArray(b.messages) || !b.messages.length) throw new HttpError(400, 'No message to send.')
+  const messages: ChatMessage[] = b.messages.slice(-MAX_MESSAGES).map(m => {
+    const r = m as Record<string, unknown>
+    if ((r.role !== 'user' && r.role !== 'assistant') || typeof r.content !== 'string' || !r.content.trim())
+      throw new HttpError(400, 'A message was not in the right shape.')
+    return { role: r.role, content: r.content.slice(0, MAX_MESSAGE_CHARS) }
+  })
+  while (messages.length && messages[0].role !== 'user') messages.shift()
+  if (!messages.length || messages[messages.length - 1].role !== 'user') throw new HttpError(400, 'The last message must be from you.')
+  const context = typeof b.context === 'string' ? b.context : ''
+  if (context.length > MAX_CONTEXT_CHARS) throw new HttpError(413, 'Too much project data to send at once.')
+  return { messages, context }
+}
+
+/** Keeps only well-formed suggestions for projects that exist in the snapshot. */
+export function cleanSuggestions(raw: unknown, projectIds: Set<string>): Suggestion[] {
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap(s => {
+    const r = s as Record<string, unknown>
+    if (typeof r.project_id !== 'string' || !projectIds.has(r.project_id)) return []
+    if (typeof r.title !== 'string' || !r.title.trim()) return []
+    const pr = Number(r.priority)
+    const due = typeof r.due_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.due_date) ? r.due_date : null
+    return [{ project_id: r.project_id, title: r.title.trim().slice(0, 200), is_milestone: r.is_milestone === true,
+      priority: [0, 1, 2, 3].includes(pr) ? pr : 2, due_date: due, why: typeof r.why === 'string' ? r.why.trim() : '' }]
+  }).slice(0, 5)
+}
+
+function projectIdsIn(context: string) {
+  try {
+    const data = JSON.parse(context) as { projects?: { id?: unknown }[] }
+    return new Set((data.projects ?? []).map(p => p.id).filter((x): x is string => typeof x === 'string'))
+  } catch { return new Set<string>() }
+}
+
+export async function ask(client: Anthropic, messages: ChatMessage[], context: string): Promise<AssistantReply> {
+  const today = new Date().toISOString().slice(0, 10)
+  // The project data goes in front of the conversation as the first user turn
+  // so the system prompt stays the same on every request.
+  const convo: Anthropic.Beta.BetaMessageParam[] = [
+    { role: 'user', content: `Today is ${today}. Here is my current project data:\n${context || '{}'}` },
+    { role: 'assistant', content: 'Got it. I have your project data.' },
+    ...messages,
+  ]
+  const res = await client.beta.messages.create({
+    model: MODEL,
+    max_tokens: 16000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: OUTPUT_SCHEMA } },
+    system: SYSTEM,
+    messages: convo,
+  })
+  if (res.stop_reason === 'refusal') return { reply: "Sorry, I can't help with that one. Try asking another way.", suggestions: [] }
+  const text = res.content.flatMap(b => (b.type === 'text' ? [b.text] : [])).join('')
+  let parsed: { reply?: unknown; suggestions?: unknown }
+  try { parsed = JSON.parse(text) } catch {
+    return { reply: res.stop_reason === 'max_tokens' ? 'My answer got cut off. Try a narrower question.' : text || 'I had no answer.', suggestions: [] }
+  }
+  return { reply: typeof parsed.reply === 'string' ? parsed.reply : '', suggestions: cleanSuggestions(parsed.suggestions, projectIdsIn(context)) }
+}
+
+const json = (status: number, data: unknown) =>
+  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } })
+
+export async function POST(request: Request): Promise<Response> {
+  try {
+    let body: unknown
+    try { body = await request.json() } catch { throw new HttpError(400, 'The request was not valid JSON.') }
+    const { messages, context } = parseRequest(body, { passcode: process.env.ASSISTANT_PASSCODE, apiKey: process.env.ANTHROPIC_API_KEY })
+    if (rateLimited()) throw new HttpError(429, 'Too many messages in a short time. Wait a few minutes and try again.')
+    const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
+    return json(200, await ask(client, messages, context))
+  } catch (e) {
+    if (e instanceof HttpError) return json(e.status, { error: e.message })
+    if (e instanceof Anthropic.AuthenticationError) return json(502, { error: 'Claude rejected the API key. Check ANTHROPIC_API_KEY in Vercel.' })
+    if (e instanceof Anthropic.PermissionDeniedError) return json(502, { error: 'The API key is not allowed to do this. Check the key in the Claude Console.' })
+    if (e instanceof Anthropic.RateLimitError) return json(429, { error: 'Claude is busy or the spend limit was reached. Try again later.' })
+    if (e instanceof Anthropic.APIError) return json(502, { error: `Claude had a problem (${e.status ?? 'network'}). Try again.` })
+    console.error(e)
+    return json(500, { error: 'Something went wrong on the server.' })
+  }
+}
