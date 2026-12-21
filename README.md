@@ -44,8 +44,13 @@ Never reset data: change the schema with a new migration file that keeps existin
 3. **Vercel**: import this GitHub repo at vercel.com/new (framework: Vite). Under
    **Environment Variables** add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from Supabase
    **Project Settings > API**. Deploy.
-4. Open the site, sign in with your email (you get a one-time link).
-5. Back in the Supabase SQL Editor, run `supabase/seed.sql` to add the starting projects to your account.
+4. Create the owner account: Supabase **Authentication > Users > Add user > Create new user**,
+   enter your email and a password, tick **Auto Confirm User**.
+5. Lock out everyone else: **Authentication > Sign In / Providers**, turn off **Allow new users to sign up**.
+6. Open the site and sign in with that password. You stay signed in on each device.
+7. Back in the Supabase SQL Editor, run `supabase/seed.sql` to add the starting projects to your account.
+
+Single-owner for now: real multi-user accounts are on the Later list.
 
 ## Local development
 

@@ -7,7 +7,8 @@ import { Library } from './components/Library'
 import { ProjectPage } from './components/ProjectPage'
 import { ProjectForm, type FormState, type ProjectFields } from './components/ProjectForm'
 import { PlaylistPicker } from './components/PlaylistPicker'
-import { Login, Setup } from './components/Login'
+import { Login, SetPassword, Setup } from './components/Login'
+import { Modal } from './components/Modal'
 
 export type Actions = ReturnType<typeof useActions>
 
@@ -76,6 +77,7 @@ function Signed({ session }: { session: Session }) {
   const { db, loaded, error, setError, write } = useDb(session.user.id)
   const [form, setForm] = useState<FormState>(null)
   const [picker, setPicker] = useState<string | null>(null)
+  const [pwOpen, setPwOpen] = useState(false)
   const act = useActions(write, setForm, setPicker)
   const route = useRoute()
   const closeForm = useCallback(() => setForm(null), [])
@@ -84,16 +86,19 @@ function Signed({ session }: { session: Session }) {
 
   return (
     <>
-      <Header email={session.user.email} onNew={act.create} />
+      <Header email={session.user.email} onNew={act.create} onPassword={() => setPwOpen(true)} />
       {error && <p className="band err" role="alert">{error} <button type="button" className="ghost" onClick={() => setError('')}>Dismiss</button></p>}
       {projectId ? <ProjectPage db={db} id={projectId} loaded={loaded} act={act} /> : <Library db={db} loaded={loaded} view={view} act={act} />}
       <ProjectForm state={form} onClose={closeForm} onSave={f => act.saveProject(f, form)} />
       <PlaylistPicker db={db} projectId={picker} act={act} onClose={() => setPicker(null)} />
+      <Modal open={pwOpen} onClose={() => setPwOpen(false)} title="Set password">
+        {pwOpen && <SetPassword onDone={() => setPwOpen(false)} />}
+      </Modal>
     </>
   )
 }
 
-function Header({ email, onNew }: { email?: string; onNew?: () => void }) {
+function Header({ email, onNew, onPassword }: { email?: string; onNew?: () => void; onPassword?: () => void }) {
   return (
     <header className="top band">
       <div className="in">
@@ -103,6 +108,7 @@ function Header({ email, onNew }: { email?: string; onNew?: () => void }) {
         </div>
         {onNew && <div className="ctl">
           <button type="button" className="pri" onClick={onNew}>+ New project</button>
+          <button type="button" className="ghost light" onClick={onPassword}>Set password</button>
           <button type="button" className="ghost light" title={email} onClick={() => supabase!.auth.signOut()}>Sign out</button>
         </div>}
       </div>
