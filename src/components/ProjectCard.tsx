@@ -1,6 +1,6 @@
 import type { Actions } from '../App'
 import type { Db, Project } from '../lib/types'
-import { fmtDate, plural, stats } from '../lib/util'
+import { fmtDate, plural, stageLabel, stats } from '../lib/util'
 import { Pipeline } from './Pipeline'
 
 export function ProjectCard({ db, p, act }: { db: Db; p: Project; act: Actions }) {
@@ -21,6 +21,7 @@ export function ProjectCard({ db, p, act }: { db: Db; p: Project; act: Actions }
         <span>{s.total ? `${s.done}/${s.total} milestones` : 'No roadmap yet'}</span>
       </div>
       <div className="meta">
+        <span className="stage-name">{stageLabel(p.stage)}</span>
         <span className={s.open ? 'warn' : ''}>{plural(s.open, 'open problem')}</span>
         <span>Updated {fmtDate(s.last)}</span>
         <span>{plural(s.comments, 'comment')}</span>
