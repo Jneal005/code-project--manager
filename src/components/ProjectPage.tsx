@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Actions } from '../App'
 import type { Db } from '../lib/types'
-import { fmtDate, stageLabel, stats, toDate, today } from '../lib/util'
+import { featureList, fmtDate, laneText, roleLabel, stageLabel, stats, toDate, today } from '../lib/util'
 import { Pipeline } from './Pipeline'
 import { Roadmap } from './Roadmap'
 
@@ -25,7 +25,9 @@ export function ProjectPage({ db, id, loaded, act }: { db: Db; id: string; loade
       <div className="in">
         <button type="button" className="ghost back" onClick={() => act.go('')}>← Library</button>
         <div className="ph">
-          <div className="row"><span className="tag">{stageLabel(p.stage)}</span>{p.archived && <span className="tag">Archived</span>}
+          <div className="row"><span className="tag">{stageLabel(p.stage)}</span>
+            {p.lane && <span className={'tag lane lane-' + p.lane}>{laneText(p)}</span>}
+            {p.focus_role && <span className="tag">{roleLabel(p.focus_role)} project</span>}{p.archived && <span className="tag">Archived</span>}
             {inPl.map(l => <span key={l!.id} className="tag">{l!.name}</span>)}</div>
           <h2>{p.name}</h2>
           <p className="desc lead">{p.description || 'No description yet'}</p>
@@ -37,12 +39,17 @@ export function ProjectPage({ db, id, loaded, act }: { db: Db; id: string; loade
           </div>
           <Pipeline big stage={p.stage} onSet={stage => act.update(p.id, { stage })} />
           <div className="figs">
-            <div className="fig"><b>{s.total ? s.pct + '%' : '—'}</b><span>{s.total ? `${s.done} of ${s.total} milestones done` : 'No roadmap yet'}</span>
+            <div className="fig"><b>{s.measured ? s.pct + '%' : '—'}</b><span>{s.total ? `${s.done} of ${s.total} milestones done` : s.measured ? 'No milestones yet' : 'Not set yet: add milestones to measure it'}</span>
               <div className="track" aria-hidden="true"><i style={{ width: s.pct + '%' }} /></div></div>
             <div className="fig"><b className={s.open ? 'warn' : ''}>{s.open}</b><span>Open problems</span></div>
             <div className="fig"><b>{fmtDate(s.last)}</b><span>Last updated</span></div>
           </div>
         </div>
+        {(p.status_note || featureList(p).length > 0 || p.notes) && <div className="details">
+          {p.status_note && <section><h3>Status</h3><p>{p.status_note}</p></section>}
+          {featureList(p).length > 0 && <section><h3>Key features</h3><ul>{featureList(p).map((f, i) => <li key={i}>{f}</li>)}</ul></section>}
+          {p.notes && <section><h3>Notes</h3><p>{p.notes}</p></section>}
+        </div>}
         <Roadmap db={db} projectId={p.id} act={act} />
         <div className="cols">
           <section>

@@ -1,18 +1,24 @@
 import { useEffect, useState } from 'react'
-import { STAGES, type Project, type Stage } from '../lib/types'
+import { LANES, ROLES, STAGES, type Lane, type Project, type Role, type Stage } from '../lib/types'
 import { Modal } from './Modal'
 
 export type FormState = { project?: Project; ideaId?: string; ideaText?: string } | null
-export type ProjectFields = { name: string; description: string; stage: Stage; where_left_off: string }
+export type ProjectFields = {
+  name: string; description: string; stage: Stage; where_left_off: string
+  // Only saved once migration 0003 has run (see `lanes` prop).
+  lane: Lane | null; focus_role: Role | null; key_features: string; status_note: string; notes: string
+}
+const blank: ProjectFields = { name: '', description: '', stage: 'idea', where_left_off: '', lane: null, focus_role: null, key_features: '', status_note: '', notes: '' }
 
-export function ProjectForm({ state, onClose, onSave }: { state: FormState; onClose: () => void; onSave: (f: ProjectFields) => Promise<boolean> }) {
-  const [f, setF] = useState<ProjectFields>({ name: '', description: '', stage: 'idea', where_left_off: '' })
+export function ProjectForm({ state, lanes, onClose, onSave }: { state: FormState; lanes: boolean; onClose: () => void; onSave: (f: ProjectFields) => Promise<boolean> }) {
+  const [f, setF] = useState<ProjectFields>(blank)
   const [busy, setBusy] = useState(false)
   useEffect(() => {
     if (!state) return
     const p = state.project
-    setF(p ? { name: p.name, description: p.description, stage: p.stage, where_left_off: p.where_left_off }
-      : { name: (state.ideaText ?? '').slice(0, 80), description: '', stage: state.ideaId ? 'planning' : 'idea', where_left_off: '' })
+    setF(p ? { name: p.name, description: p.description, stage: p.stage, where_left_off: p.where_left_off, lane: p.lane ?? null, focus_role: p.focus_role ?? null,
+        key_features: p.key_features ?? '', status_note: p.status_note ?? '', notes: p.notes ?? '' }
+      : { ...blank, name: (state.ideaText ?? '').slice(0, 80), stage: state.ideaId ? 'planning' : 'idea' })
   }, [state])
   const title = state?.project ? 'Edit project' : state?.ideaId ? 'Promote idea to project' : 'New project'
   return (
@@ -21,7 +27,8 @@ export function ProjectForm({ state, onClose, onSave }: { state: FormState; onCl
         e.preventDefault()
         if (!f.name.trim()) return
         setBusy(true)
-        const ok = await onSave({ ...f, name: f.name.trim(), description: f.description.trim(), where_left_off: f.where_left_off.trim() })
+        const ok = await onSave({ ...f, name: f.name.trim(), description: f.description.trim(), where_left_off: f.where_left_off.trim(),
+          key_features: f.key_features.trim(), status_note: f.status_note.trim(), notes: f.notes.trim() })
         setBusy(false)
         if (ok) onClose()
       }}>
@@ -31,6 +38,23 @@ export function ProjectForm({ state, onClose, onSave }: { state: FormState; onCl
           <select id="f-stage" value={f.stage} onChange={e => setF({ ...f, stage: e.target.value as Stage })}>
             {STAGES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
           </select></div>
+        {lanes && <>
+          <div className="two">
+            <div><label htmlFor="f-lane">Priority lane</label>
+              <select id="f-lane" value={f.lane ?? ''} onChange={e => setF({ ...f, lane: (e.target.value || null) as Lane | null })}>
+                <option value="">No lane</option>
+                {LANES.map(l => <option key={l.key} value={l.key}>{l.label}</option>)}
+              </select></div>
+            <div><label htmlFor="f-role">Role (optional)</label>
+              <select id="f-role" value={f.focus_role ?? ''} onChange={e => setF({ ...f, focus_role: (e.target.value || null) as Role | null })}>
+                <option value="">None</option>
+                {ROLES.map(l => <option key={l.key} value={l.key}>{l.label}</option>)}
+              </select></div>
+          </div>
+          <div><label htmlFor="f-status">Status (optional)</label><input id="f-status" maxLength={200} value={f.status_note} onChange={e => setF({ ...f, status_note: e.target.value })} /></div>
+          <div><label htmlFor="f-feat">Key features, one per line (optional)</label><textarea id="f-feat" value={f.key_features} onChange={e => setF({ ...f, key_features: e.target.value })} /></div>
+          <div><label htmlFor="f-notes">Notes (optional)</label><textarea id="f-notes" value={f.notes} onChange={e => setF({ ...f, notes: e.target.value })} /></div>
+        </>}
         <div><label htmlFor="f-wlo">Where I left off (optional)</label><textarea id="f-wlo" value={f.where_left_off} onChange={e => setF({ ...f, where_left_off: e.target.value })} /></div>
         <div className="dacts"><button type="button" onClick={onClose}>Cancel</button><button type="submit" className="pri" disabled={busy}>Save</button></div>
       </form>

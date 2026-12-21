@@ -9,9 +9,29 @@ export const STAGES = [
 
 export type Stage = (typeof STAGES)[number]['key']
 
+/** Priority lanes. Each lane also has a playlist with the same name. */
+export const LANES = [
+  { key: 'now', label: 'Now' },
+  { key: 'next', label: 'Next' },
+  { key: 'later', label: 'Later' },
+  { key: 'parked', label: 'Parked' },
+  { key: 'dropped', label: 'Dropped' },
+] as const
+export type Lane = (typeof LANES)[number]['key']
+
+export const ROLES = [
+  { key: 'main', label: 'Main' },
+  { key: 'side', label: 'Side' },
+  { key: 'background', label: 'Background' },
+] as const
+export type Role = (typeof ROLES)[number]['key']
+
 export interface Project {
   id: string; user_id: string; name: string; description: string; stage: Stage
   where_left_off: string; liked: boolean; archived: boolean; created_at: string; updated_at: string
+  // Added in migration 0003. Missing (undefined) until that migration has run.
+  lane?: Lane | null; lane_position?: number | null; lane_suggested?: boolean; focus_role?: Role | null
+  key_features?: string; status_note?: string; notes?: string
 }
 export interface Playlist { id: string; name: string; description: string; created_at: string }
 export interface PlaylistProject { playlist_id: string; project_id: string; position: number }

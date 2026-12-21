@@ -46,10 +46,20 @@ Never reset data: change the schema with a new migration file that keeps existin
    **Project Settings > API**. Deploy.
 4. Run `supabase/migrations/0002_open_access.sql` in the SQL Editor (no login for now).
 5. Run `supabase/seed.sql` to add the starting projects.
+6. Run `supabase/migrations/0003_lanes_and_details.sql` (priority lanes, status, key features,
+   notes), then `supabase/seed_2026-12-21_lanes.sql` (J's 24 projects, the Now / Next / Later /
+   Parked / Dropped playlists, and each listed next step as the first roadmap step). Both are safe
+   to run twice.
+
+**Priority lanes:** each project can sit in one lane (Now, Next, Later, Parked, Dropped). Change it
+with **Edit > Priority lane**: the project moves to the end of that lane and into the matching
+playlist. "(suggested)" marks a lane order Claude proposed that J hasn't confirmed.
+**Progress** still comes only from finished milestones. An idea with none shows 0%; a project past
+Idea with none shows "Progress not set yet" until its milestones are added.
 
 **No login for now:** anyone with the site link can see and edit. To bring the lock back later:
 create your user in Supabase (**Authentication > Users > Add user**, tick Auto Confirm), run
-`supabase/later/0003_lock_to_owner.sql`, set `REQUIRE_LOGIN = true` in `src/lib/config.ts`, and push.
+`supabase/later/lock_to_owner.sql`, set `REQUIRE_LOGIN = true` in `src/lib/config.ts`, and push.
 Real multi-user accounts are on the Later list.
 
 ## Local development

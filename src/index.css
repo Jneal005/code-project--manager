@@ -160,3 +160,13 @@ dialog h2{font-size:24px}
 .seg svg{flex:none}
 @media (max-width:600px){.pipe.big .seg span{display:none}}
 .stage-name{color:var(--coi);font-weight:600}
+/* Priority lanes */
+.tag.lane{font-weight:600;color:var(--ink)}
+.tag.lane-now{background:var(--co);border-color:var(--co);color:#fff}
+.tag.lane-next{border-color:var(--coi);color:var(--coi)}
+.tag.lane-dropped{text-decoration:line-through}
+.status{font-size:14px;color:var(--mut);overflow-wrap:anywhere}
+.status b{color:var(--ink);font-weight:600}
+.details{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin:24px 0;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--zone)}
+.details h3{font-size:15px;margin-bottom:6px}
+.details ul{padding-left:20px;margin:0}
