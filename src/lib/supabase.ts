@@ -8,8 +8,8 @@ import { createClient } from '@supabase/supabase-js'
 //   1. VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY at build time (Vercel env vars)
 //   2. DEFAULT_URL / DEFAULT_KEY below
 //   3. Values pasted into the app's setup screen (saved in this browser)
-const DEFAULT_URL = ''
-const DEFAULT_KEY = ''
+const DEFAULT_URL = 'https://jzbuinvznzwsvnaujmlf.supabase.co'
+const DEFAULT_KEY = 'sb_publishable_oqf02BwnsAtpDpl_AFzNQw_CzyEg9LG'
 
 const STORE = 'cpm.supabase'
 
@@ -36,8 +36,11 @@ export function urlProblem(url: string): string {
   catch { return 'Paste the Project URL, like https://abcd1234.supabase.co' }
 }
 
+/** "https://x.supabase.co/rest/v1/" -> "https://x.supabase.co" */
+export const baseUrl = (url: string) => { try { return new URL(url.trim()).origin } catch { return url.trim() } }
+
 export function saveConnection(url: string, key: string) {
-  localStorage.setItem(STORE, JSON.stringify({ url: url.trim().replace(/\/+$/, ''), key: key.trim() }))
+  localStorage.setItem(STORE, JSON.stringify({ url: baseUrl(url), key: key.trim() }))
 }
 export function clearConnection() { try { localStorage.removeItem(STORE) } catch { /* ignore */ } }
 
@@ -53,4 +56,4 @@ const pick = sources.find(s => s.url && s.key && !urlProblem(s.url) && !keyProbl
 
 export const configured = Boolean(pick)
 export const fromSetupScreen = Boolean(pick?.setup)
-export const supabase = pick ? createClient(pick.url!.trim(), pick.key!.trim()) : null
+export const supabase = pick ? createClient(baseUrl(pick.url!), pick.key!.trim()) : null
