@@ -83,7 +83,7 @@ function TodoForm({ db, todo, label, onSave, onCancel }: { db: Db; todo?: Todo; 
   )
 }
 
-/** compact: only the checkbox and details, for the Home page. */
+/** compact: only the checkbox and details, for the Today page. */
 export function TodoRow({ t, db, act, hideProject, compact }: { t: Todo; db: Db; act: Actions; hideProject?: boolean; compact?: boolean }) {
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)

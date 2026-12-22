@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { greeting } from '../lib/greeting'
+import './start.css'
 import type { Actions } from '../App'
 import type { Db } from '../lib/types'
 import { priorityLabel } from '../lib/roadmap'
@@ -7,10 +9,11 @@ import { AssistantError, askAssistant, buildContext, type ChatMessage, type Sugg
 
 interface Turn extends ChatMessage { suggestions?: Suggestion[]; added?: boolean[] }
 
+const HOME_STARTERS = ['What should I work on today?', 'What is the best next step for my main project?', 'Which project has the most momentum?']
 const STARTERS = ['What should I work on today?', 'What is the best next step for this project?', 'Which project has the most momentum?']
 
-/** Floating "Ask AI" button and chat panel. The AI can propose roadmap steps; J adds them with one tap. */
-export function Assistant({ db, projectId, act }: { db: Db; projectId: string | null; act: Actions }) {
+/** The chat: the whole page on Home, a floating "Ask AI" button and panel elsewhere. The AI can propose roadmap steps; J adds them with one tap. */
+export function Assistant({ db, loaded, home, projectId, act }: { db: Db; loaded: boolean; home: boolean; projectId: string | null; act: Actions }) {
   const [open, setOpen] = useState(false)
   const [focus, setFocus] = useState<string>(projectId ?? '')
   const [turns, setTurns] = useState<Turn[]>([])
@@ -29,19 +32,20 @@ export function Assistant({ db, projectId, act }: { db: Db; projectId: string | 
     const t = setTimeout(() => setSlow(true), 10000)
     return () => { clearTimeout(t); setSlow(false) }
   }, [busy])
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [turns, busy, open])
-  useEffect(() => { if (open) input.current?.focus() }, [open])
+  useEffect(() => { if (turns.length) end.current?.scrollIntoView({ block: 'end' }) }, [turns, busy, open, home])
+  // On Home, touch screens wait for a tap so the keyboard doesn't cover the page.
+  useEffect(() => { if (home ? matchMedia('(pointer: fine)').matches : open) input.current?.focus({ preventScroll: true }) }, [open, home])
   useEffect(() => {
-    if (!open) return
+    if (!open || home) return
     const f = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
     addEventListener('keydown', f); return () => removeEventListener('keydown', f)
-  }, [open])
+  }, [open, home])
 
   const projects = db.projects.filter(p => !p.archived || p.id === focus)
   const nameOf = (id: string) => db.projects.find(p => p.id === id)?.name ?? 'Unknown project'
 
   async function send(text: string) {
-    const t = text.trim(); if (!t || busy) return
+    const t = text.trim(); if (!t || busy || !loaded) return
     const next: Turn[] = [...turns, { role: 'user', content: t }]
     setTurns(next); setDraft(''); setErr(''); setBusy(true)
     try {
@@ -66,17 +70,71 @@ export function Assistant({ db, projectId, act }: { db: Db; projectId: string | 
     if (ok) setTurns(ts => ts.map((t, i) => i === ti ? { ...t, added: t.added!.map((a, j) => j === si ? true : a) } : t))
   }
 
+  // Shared by both layouts.
+  const messages = <>
+    {turns.map((t, ti) => (
+      <div key={ti} className={'ai-msg ' + t.role}>
+        <div className="ai-bubble">{t.content}</div>
+        {t.suggestions?.map((s, si) => (
+          <div key={si} className="ai-sug">
+            <div className="ai-sug-title">{s.is_milestone && <span className="star" title="Milestone">★ </span>}{s.title}</div>
+            <div className="ai-sug-meta muted">
+              {nameOf(s.project_id)} · {priorityLabel(s.priority)} priority{s.due_date ? ` · due ${fmtDate(toDate(s.due_date))}` : ''}{s.is_milestone ? ' · milestone' : ''}
+            </div>
+            {s.why && <div className="ai-sug-why">{s.why}</div>}
+            {t.added?.[si]
+              ? <span className="ai-added">✓ Added to {nameOf(s.project_id)}</span>
+              : <button type="button" className="pri" onClick={() => add(ti, si)}>Add to roadmap</button>}
+          </div>
+        ))}
+      </div>
+    ))}
+    {busy && <div className="ai-msg assistant"><div className="ai-bubble muted">{slow ? "Still thinking. The free AI can take up to a minute when it's busy…" : "Thinking…"}</div></div>}
+  </>
+  const about = (
+    <select aria-label="Talking about" value={focus} onChange={e => setFocus(e.target.value)}>
+      <option value="">All projects</option>
+      {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+    </select>
+  )
+  const newChat = turns.length > 0 && <button type="button" className="ghost" disabled={busy} onClick={() => { setTurns([]); setErr('') }}>New chat</button>
+  const box = (
+    <textarea ref={input} aria-label="Message the assistant" rows={2} maxLength={4000} placeholder={focus ? `Ask about ${nameOf(focus)}…` : 'Ask about your projects…'}
+      value={draft} onChange={e => setDraft(e.target.value)}
+      onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(draft) } }} />
+  )
+  const problem = err && <p className="ai-err" role="alert">{err}</p>
+  const submit = <button type="submit" className="pri" disabled={busy || !loaded || !draft.trim()}>Send</button>
+  const onSubmit = (e: FormEvent) => { e.preventDefault(); send(draft) }
+
+  if (home) {
+    const chatting = turns.length > 0
+    return (
+      <main className={'start' + (chatting ? '' : ' fresh')}>
+        {chatting ? <div className="start-log" aria-live="polite">{messages}<div ref={end} className="start-end" /></div> : <h2>{greeting}</h2>}
+        <div className={chatting ? 'start-dock' : undefined}>
+          {problem}
+          <form className="start-box" onSubmit={onSubmit}>
+            {box}
+            <div className="start-row">{about}{newChat}{submit}</div>
+          </form>
+        </div>
+        {!chatting && <>
+          <div className="start-tips">{HOME_STARTERS.map(s => <button key={s} type="button" className="ai-chip" disabled={!loaded} onClick={() => send(s)}>{s}</button>)}</div>
+          <a className="start-today" href="#today">See today's plan</a>
+        </>}
+      </main>
+    )
+  }
+
   if (!open) return <button type="button" className="pri ai-fab" onClick={() => setOpen(true)}>✦ Ask AI</button>
 
   return (
     <aside className="ai-panel" role="dialog" aria-label="AI assistant">
       <div className="ai-head">
         <b>✦ AI assistant</b>
-        <select aria-label="Talking about" value={focus} onChange={e => setFocus(e.target.value)}>
-          <option value="">All projects</option>
-          {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
-        {turns.length > 0 && <button type="button" className="ghost" onClick={() => { setTurns([]); setErr('') }}>New chat</button>}
+        {about}
+        {newChat}
         <button type="button" className="ghost" aria-label="Close assistant" onClick={() => setOpen(false)}>✕</button>
       </div>
 
@@ -86,32 +144,13 @@ export function Assistant({ db, projectId, act }: { db: Db; projectId: string | 
             <p className="muted">Ask about your projects. When I suggest a next step, tap <b>Add to roadmap</b> to save it to that project.</p>
             {STARTERS.map(s => <button key={s} type="button" className="ai-chip" onClick={() => send(s)}>{s}</button>)}
           </div>}
-          {turns.map((t, ti) => (
-            <div key={ti} className={'ai-msg ' + t.role}>
-              <div className="ai-bubble">{t.content}</div>
-              {t.suggestions?.map((s, si) => (
-                <div key={si} className="ai-sug">
-                  <div className="ai-sug-title">{s.is_milestone && <span className="star" title="Milestone">★ </span>}{s.title}</div>
-                  <div className="ai-sug-meta muted">
-                    {nameOf(s.project_id)} · {priorityLabel(s.priority)} priority{s.due_date ? ` · due ${fmtDate(toDate(s.due_date))}` : ''}{s.is_milestone ? ' · milestone' : ''}
-                  </div>
-                  {s.why && <div className="ai-sug-why">{s.why}</div>}
-                  {t.added?.[si]
-                    ? <span className="ai-added">✓ Added to {nameOf(s.project_id)}</span>
-                    : <button type="button" className="pri" onClick={() => add(ti, si)}>Add to roadmap</button>}
-                </div>
-              ))}
-            </div>
-          ))}
-          {busy && <div className="ai-msg assistant"><div className="ai-bubble muted">{slow ? "Still thinking. The free AI can take up to a minute when it's busy…" : "Thinking…"}</div></div>}
+          {messages}
           <div ref={end} />
         </div>
-        {err && <p className="ai-err" role="alert">{err}</p>}
-        <form className="ai-input" onSubmit={e => { e.preventDefault(); send(draft) }}>
-          <textarea ref={input} aria-label="Message the assistant" rows={2} maxLength={4000} placeholder={focus ? `Ask about ${nameOf(focus)}…` : 'Ask about your projects…'}
-            value={draft} onChange={e => setDraft(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(draft) } }} />
-          <button type="submit" className="pri" disabled={busy || !draft.trim()}>Send</button>
+        {problem}
+        <form className="ai-input" onSubmit={onSubmit}>
+          {box}
+          {submit}
         </form>
       </>
     </aside>

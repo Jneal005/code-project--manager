@@ -16,7 +16,7 @@ export function todayBlocks(blocks: FocusBlock[], now: number) {
 }
 
 /** Overdue and due today. With nothing due, the next few open to-dos instead. */
-export function homeTodos(todos: Todo[], today: string, max = 4) {
+export function todayTodos(todos: Todo[], today: string, max = 4) {
   const g = groupTodos(todos, today)
   const due = [...g.overdue, ...g.today], rest = [...g.upcoming, ...g.undated]
   return { due, items: due.length ? due : rest.slice(0, max), open: due.length + rest.length }
