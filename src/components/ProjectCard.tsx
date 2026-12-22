@@ -1,10 +1,12 @@
 import type { Actions } from '../App'
 import type { Db, Project } from '../lib/types'
-import { fmtDate, plural, stageLabel, stats } from '../lib/util'
+import { nextStep } from '../lib/roadmap'
+import { fmtDate, laneText, plural, roleLabel, stageLabel, stats } from '../lib/util'
 import { Pipeline } from './Pipeline'
 
 export function ProjectCard({ db, p, act }: { db: Db; p: Project; act: Actions }) {
   const s = stats(db, p)
+  const nx = nextStep(db.roadmap_items.filter(r => r.project_id === p.id))
   const stop = (fn: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); fn() }
   return (
     <article className={'card' + (p.archived ? ' arch' : '')} onClick={() => act.open(p.id)}>
@@ -13,12 +15,18 @@ export function ProjectCard({ db, p, act }: { db: Db; p: Project; act: Actions }
         <button type="button" className="like" aria-pressed={p.liked} aria-label={(p.liked ? 'Unlike ' : 'Like ') + p.name}
           onClick={stop(() => act.update(p.id, { liked: !p.liked }, false))}>{p.liked ? '♥' : '♡'}</button>
       </div>
-      {p.archived && <div><span className="tag">Archived</span></div>}
+      {(p.lane || p.focus_role || p.archived) && <div className="row tags">
+        {p.lane && <span className={'tag lane lane-' + p.lane} title={p.lane_suggested ? 'Suggested order, not confirmed yet' : undefined}>{laneText(p)}</span>}
+        {p.focus_role && <span className="tag">{roleLabel(p.focus_role)} project</span>}
+        {p.archived && <span className="tag">Archived</span>}
+      </div>}
       <p className="desc">{p.description || 'No description yet'}</p>
+      {p.status_note && <p className="status"><b>Status:</b> {p.status_note}</p>}
+      {nx && <p className="status"><b>Next:</b> {nx.item.title}</p>}
       <Pipeline stage={p.stage} onSet={stage => act.update(p.id, { stage })} />
       <div className="prog">
         <div className="track" aria-hidden="true"><i style={{ width: s.pct + '%' }} /></div>
-        <span>{s.total ? `${s.done}/${s.total} milestones` : 'No roadmap yet'}</span>
+        <span>{s.total ? `${s.pct}% · ${s.done}/${s.total} milestones` : s.measured ? '0% · no milestones yet' : 'Progress not set yet'}</span>
       </div>
       <div className="meta">
         <span className="stage-name">{stageLabel(p.stage)}</span>

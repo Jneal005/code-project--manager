@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { clearConnection, configured, fromSetupScreen, supabase } from './lib/supabase'
 import { useDb } from './lib/data'
-import type { Idea, Project, RoadmapItem, Update } from './lib/types'
+import { LANES, type Db, type Idea, type Lane, type Project, type RoadmapItem, type Update } from './lib/types'
+import { hasLanes, laneLabel } from './lib/util'
 import { Library } from './components/Library'
 import { ProjectPage } from './components/ProjectPage'
 import { ProjectForm, type FormState, type ProjectFields } from './components/ProjectForm'
@@ -22,6 +23,20 @@ function useRoute() {
   return route
 }
 
+/** Keeps the lane playlists (Now, Next, ...) in step with each project's lane. */
+async function syncLanePlaylist(projectId: string, from: Lane | null, to: Lane | null, position: number, db: Db) {
+  const sb = supabase!
+  const byName = (l: Lane) => db.playlists.find(x => x.name === laneLabel(l))
+  if (from && byName(from)) await sb.from('playlist_projects').delete().eq('playlist_id', byName(from)!.id).eq('project_id', projectId)
+  if (!to) return
+  let pl = byName(to)?.id
+  if (!pl) {
+    const { data } = await sb.from('playlists').insert({ name: laneLabel(to), description: 'Priority lane: ' + LANES.find(l => l.key === to)!.label }).select('id').single()
+    pl = data?.id
+  }
+  if (pl) await sb.from('playlist_projects').upsert({ playlist_id: pl, project_id: projectId, position })
+}
+
 function useActions(write: ReturnType<typeof useDb>['write'], setForm: (f: FormState) => void, setPicker: (id: string | null) => void) {
   const sb = supabase!
   const now = () => new Date().toISOString()
@@ -35,12 +50,28 @@ function useActions(write: ReturnType<typeof useDb>['write'], setForm: (f: FormS
     /** touch=false leaves "last updated" alone (a like is not work on the project). */
     update: (id: string, patch: Partial<Project>, touch = true) =>
       write(['projects'], () => sb.from('projects').update(touch ? { ...patch, updated_at: now() } : patch).eq('id', id)),
-    saveProject: async (f: ProjectFields, state: FormState) => {
-      if (state?.project) return write(['projects'], () => sb.from('projects').update({ ...f, updated_at: now() }).eq('id', state.project!.id))
-      const { data, error } = await sb.from('projects').insert(f).select('id').single()
-      if (error) return write([], async () => ({ error }))
-      if (state?.ideaId) await write(['ideas'], () => sb.from('ideas').update({ promoted_project_id: data.id }).eq('id', state.ideaId!))
-      return write(['projects'], async () => ({ error: null }))
+    saveProject: async (form: ProjectFields, state: FormState, db: Db) => {
+      const lanes = hasLanes(db)
+      const { lane, focus_role, key_features, status_note, notes, ...base } = form
+      const old = state?.project
+      const moved = lanes && (old?.lane ?? null) !== lane
+      const f: Record<string, unknown> = lanes ? { ...base, lane, focus_role, key_features, status_note, notes } : { ...base }
+      // Moving lanes: go to the end of the new lane. J chose this move, so it is no longer a suggestion.
+      if (moved) Object.assign(f, {
+        lane_position: lane ? Math.max(0, ...db.projects.filter(p => p.lane === lane && p.id !== old?.id).map(p => p.lane_position ?? 0)) + 1 : null,
+        lane_suggested: false,
+      })
+      let id = old?.id
+      if (old) { if (!await write(['projects'], () => sb.from('projects').update({ ...f, updated_at: now() }).eq('id', old.id))) return false }
+      else {
+        const { data, error } = await sb.from('projects').insert(f).select('id').single()
+        if (error) return write([], async () => ({ error }))
+        id = data.id as string
+        if (state?.ideaId) await write(['ideas'], () => sb.from('ideas').update({ promoted_project_id: id }).eq('id', state.ideaId!))
+        await write(['projects'], async () => ({ error: null }))
+      }
+      if (moved && id) await syncLanePlaylist(id, old?.lane ?? null, lane, (f.lane_position as number | null) ?? 0, db)
+      return true
     },
     addIdea: (text: string) => write(['ideas'], () => sb.from('ideas').insert({ text })),
     deleteIdea: (id: string) => write(['ideas'], () => sb.from('ideas').delete().eq('id', id)),
@@ -72,6 +103,7 @@ function useActions(write: ReturnType<typeof useDb>['write'], setForm: (f: FormS
       const ok = await write([], () => sb.from('roadmap_items').update({ position: ib }).eq('id', a.id))
       return ok && write(['roadmap_items'], () => sb.from('roadmap_items').update({ position: ia }).eq('id', b.id))
     },
+    refresh: (tables: Parameters<typeof write>[0]) => write(tables, async () => ({ error: null })),
     deleteComment: (id: string) => write(['comments'], () => sb.from('comments').delete().eq('id', id)),
   }), [write, setForm, setPicker, sb])
 }
@@ -92,7 +124,11 @@ function Signed({ session }: { session: Session | null }) {
       <Header email={session?.user.email} onNew={act.create} onPassword={session ? () => setPwOpen(true) : undefined} />
       {error && <p className="band err" role="alert">{error} <button type="button" className="ghost" onClick={() => setError('')}>Dismiss</button></p>}
       {projectId ? <ProjectPage db={db} id={projectId} loaded={loaded} act={act} /> : <Library db={db} loaded={loaded} view={view} act={act} />}
-      <ProjectForm state={form} onClose={closeForm} onSave={f => act.saveProject(f, form)} />
+      <ProjectForm state={form} lanes={hasLanes(db)} onClose={closeForm} onSave={async f => {
+        const ok = await act.saveProject(f, form, db)
+        if (ok) await act.refresh(['playlists', 'playlist_projects'])
+        return ok
+      }} />
       <PlaylistPicker db={db} projectId={picker} act={act} onClose={() => setPicker(null)} />
       {loaded && <Assistant db={db} projectId={projectId} act={act} />}
       <Modal open={pwOpen} onClose={() => setPwOpen(false)} title="Set password">
