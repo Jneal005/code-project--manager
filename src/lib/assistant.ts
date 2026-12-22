@@ -4,10 +4,6 @@ export interface ChatMessage { role: 'user' | 'assistant'; content: string }
 export interface Suggestion { project_id: string; title: string; is_milestone: boolean; priority: number; due_date: string | null; why: string }
 export interface AssistantReply { reply: string; suggestions: Suggestion[] }
 
-const PASS_KEY = 'cpm.assistant.passcode'
-export const savedPasscode = () => { try { return localStorage.getItem(PASS_KEY) || '' } catch { return '' } }
-export const savePasscode = (p: string) => { try { p ? localStorage.setItem(PASS_KEY, p) : localStorage.removeItem(PASS_KEY) } catch { /* ignore */ } }
-
 /** Must stay under the server's cap (MAX_CONTEXT_CHARS in api/assistant.ts). */
 export const CONTEXT_BUDGET = 100000
 
@@ -77,10 +73,10 @@ export class AssistantError extends Error {
   constructor(status: number, message: string) { super(message); this.status = status }
 }
 
-export async function askAssistant(passcode: string, messages: ChatMessage[], context: string): Promise<AssistantReply> {
+export async function askAssistant(messages: ChatMessage[], context: string): Promise<AssistantReply> {
   let res: Response
   try {
-    res = await fetch('/api/assistant', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ passcode, messages, context }) })
+    res = await fetch('/api/assistant', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages, context }) })
   } catch { throw new AssistantError(0, 'Could not reach the assistant. Check your connection.') }
   const data = await res.json().catch(() => null) as (AssistantReply & { error?: string }) | null
   if (!res.ok || !data) throw new AssistantError(res.status, data?.error || (res.status === 404 ? 'The assistant server is not deployed yet.' : `The assistant failed (${res.status}).`))

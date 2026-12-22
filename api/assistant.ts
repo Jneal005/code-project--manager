@@ -4,13 +4,13 @@
 // place that holds the AI key (GEMINI_API_KEY, from Google AI Studio's free
 // tier), so the key never reaches visitors or the public GitHub repo.
 //
-// Protection, because the site has no login:
-//   1. ASSISTANT_PASSCODE: every request must carry the passcode J set in Vercel.
-//   2. A small per-server request limit, and size limits on what can be sent.
-//   3. The free tier has no billing, so the worst case is hitting Google's
+// No passcode (J's choice, 2026-12-22): anyone with the site link can chat.
+// Protection that remains:
+//   1. Per-server request limits (per 10 minutes and per day), and size limits
+//      on what can be sent.
+//   2. The free tier has no billing, so the worst case is hitting Google's
 //      daily request limit, not a bill.
 import { ApiError, GoogleGenAI } from '@google/genai'
-import { timingSafeEqual } from 'node:crypto'
 
 // Set GEMINI_MODEL in Vercel to switch models without a code change.
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash'
@@ -19,6 +19,7 @@ const MAX_MESSAGE_CHARS = 4000
 const MAX_CONTEXT_CHARS = 120000
 const LIMIT_PER_WINDOW = 40
 const WINDOW_MS = 10 * 60 * 1000
+const LIMIT_PER_DAY = 300
 
 export interface ChatMessage { role: 'user' | 'assistant'; content: string }
 export interface Suggestion { project_id: string; title: string; is_milestone: boolean; priority: number; due_date: string | null; why: string }
@@ -80,26 +81,21 @@ export class HttpError extends Error {
   constructor(status: number, message: string) { super(message); this.status = status }
 }
 
-/** Compare without leaking how many characters matched. */
-function samePasscode(given: string, expected: string) {
-  const a = Buffer.from(given), b = Buffer.from(expected)
-  return a.length === b.length && timingSafeEqual(a, b)
-}
-
 const hits: number[] = []
-function rateLimited(now = Date.now()) {
+let day = '', dayCount = 0
+export function rateLimited(now = Date.now()) {
+  const d = new Date(now).toISOString().slice(0, 10)
+  if (d !== day) { day = d; dayCount = 0 }
   while (hits.length && now - hits[0] > WINDOW_MS) hits.shift()
-  if (hits.length >= LIMIT_PER_WINDOW) return true
-  hits.push(now)
+  if (hits.length >= LIMIT_PER_WINDOW || dayCount >= LIMIT_PER_DAY) return true
+  hits.push(now); dayCount++
   return false
 }
 
 /** Checks the request and returns clean values, or throws HttpError. */
-export function parseRequest(body: unknown, env: { passcode?: string; apiKey?: string }) {
+export function parseRequest(body: unknown, env: { apiKey?: string }) {
   if (!env.apiKey) throw new HttpError(503, 'The assistant is not set up yet: add GEMINI_API_KEY in Vercel, then redeploy.')
-  if (!env.passcode) throw new HttpError(503, 'The assistant is not set up yet: add ASSISTANT_PASSCODE in Vercel, then redeploy.')
   const b = (body ?? {}) as Record<string, unknown>
-  if (typeof b.passcode !== 'string' || !samePasscode(b.passcode, env.passcode)) throw new HttpError(401, 'Wrong passcode.')
   if (!Array.isArray(b.messages) || !b.messages.length) throw new HttpError(400, 'No message to send.')
   const messages: ChatMessage[] = b.messages.slice(-MAX_MESSAGES).map(m => {
     const r = m as Record<string, unknown>
@@ -163,8 +159,8 @@ export async function POST(request: Request): Promise<Response> {
   try {
     let body: unknown
     try { body = await request.json() } catch { throw new HttpError(400, 'The request was not valid JSON.') }
-    const { messages, context } = parseRequest(body, { passcode: process.env.ASSISTANT_PASSCODE, apiKey: process.env.GEMINI_API_KEY })
-    if (rateLimited()) throw new HttpError(429, 'Too many messages in a short time. Wait a few minutes and try again.')
+    const { messages, context } = parseRequest(body, { apiKey: process.env.GEMINI_API_KEY })
+    if (rateLimited()) throw new HttpError(429, 'Too many messages for now. Wait a few minutes (or until tomorrow) and try again.')
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
     return json(200, await ask(ai, messages, context))
   } catch (e) {
