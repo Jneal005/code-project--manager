@@ -30,3 +30,6 @@
 .fnotify{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:18px}
 .fnotify svg{flex:none}
 .fnotify-what{flex:1 1 280px;display:grid;gap:4px}
+.fnotify summary{cursor:pointer;font-weight:600;min-height:44px;align-content:center}
+.fnotify ol{margin:0;padding-left:22px;display:grid;gap:12px}
+.fnotify code{overflow-wrap:anywhere;font-size:14px}

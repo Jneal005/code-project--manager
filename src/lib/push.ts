@@ -37,6 +37,17 @@ export async function pushStatus(): Promise<{ state: PushState; key: string | nu
   }
 }
 
+/** setup: migration 0007 hasn't run. Everything private about the bot stays in the database. */
+export type TelegramState = 'setup' | 'off' | 'waiting' | 'on' | 'bad_token' | 'blocked'
+
+export async function telegramStatus(): Promise<TelegramState> {
+  try { return await call<TelegramState>('telegram_status') } catch (e) {
+    if ((e as { code?: string }).code === 'PGRST202') return 'setup'
+    throw e
+  }
+}
+export const telegramTest = () => call('telegram_test')
+
 /** Must be called straight from a click: browsers only show the permission question then. */
 export async function turnOn(key: string) {
   if (await Notification.requestPermission() !== 'granted') return
