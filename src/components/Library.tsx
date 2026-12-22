@@ -37,7 +37,7 @@ export function Library({ db, loaded, view, act }: { db: Db; loaded: boolean; vi
       <section className="band tools">
         <div className="in ctl">
           <div className="tog" role="group" aria-label="View">
-            <button type="button" aria-pressed={view === 'grid'} onClick={() => act.go('')}>Grid</button>
+            <button type="button" aria-pressed={view === 'grid'} onClick={() => act.go('library')}>Grid</button>
             <button type="button" aria-pressed={view === 'board'} onClick={() => act.go('board')}>Board</button>
           </div>
           <input type="search" id="q" placeholder="Search projects" aria-label="Search projects" value={q} onChange={e => setQ(e.target.value)} />

@@ -17,7 +17,7 @@ export function TodoPage({ db, ready, loaded, act }: { db: Db; ready: boolean; l
     { title: 'Overdue', items: g.overdue }, { title: 'Today', items: g.today },
     { title: 'Coming up', items: g.upcoming }, { title: 'No date', items: g.undated },
   ].filter(s => s.items.length)
-  const list = (ts: Todo[]) => <ul className="steps">{ts.map(t => <Row key={t.id} t={t} db={db} act={act} />)}</ul>
+  const list = (ts: Todo[]) => <ul className="steps">{ts.map(t => <TodoRow key={t.id} t={t} db={db} act={act} />)}</ul>
 
   return (
     <main className="band">
@@ -48,7 +48,7 @@ export function ProjectTodos({ db, projectId, act }: { db: Db; projectId: string
   return (
     <section className="roadmap">
       <div className="rm-head"><h3>To-dos</h3><span className="muted">{plural(mine.length, 'quick task')} left</span><a href="#todo">Open to-do list</a></div>
-      <ul className="steps">{mine.map(t => <Row key={t.id} t={t} db={db} act={act} hideProject />)}</ul>
+      <ul className="steps">{mine.map(t => <TodoRow key={t.id} t={t} db={db} act={act} hideProject />)}</ul>
     </section>
   )
 }
@@ -83,7 +83,8 @@ function TodoForm({ db, todo, label, onSave, onCancel }: { db: Db; todo?: Todo; 
   )
 }
 
-function Row({ t, db, act, hideProject }: { t: Todo; db: Db; act: Actions; hideProject?: boolean }) {
+/** compact: only the checkbox and details, for the Home page. */
+export function TodoRow({ t, db, act, hideProject, compact }: { t: Todo; db: Db; act: Actions; hideProject?: boolean; compact?: boolean }) {
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
   const project = db.projects.find(p => p.id === t.project_id)
@@ -102,12 +103,12 @@ function Row({ t, db, act, hideProject }: { t: Todo; db: Db; act: Actions; hideP
           {t.due_date && <span className={late ? 'warn' : ''}>{late ? 'Was due ' : 'Due '}{t.due_date === day ? 'today' : fmtDate(toDate(t.due_date))}</span>}
         </div>}
       </div>
-      <div className="step-acts">
+      {!compact && <div className="step-acts">
         {project && !t.done_at && <button type="button" className="ghost" disabled={busy} title={`Turn this into a step on ${project.name}'s roadmap`}
           onClick={async () => { setBusy(true); await act.todoToRoadmap(t, project.id, db); setBusy(false) }}>Move to roadmap</button>}
         <button type="button" className="ghost" onClick={() => setEditing(true)}>Edit</button>
         <button type="button" className="ghost" aria-label={`Delete "${t.title}"`} onClick={() => confirm(`Delete the task "${t.title}"?`) && act.deleteTodo(t.id)}>✕</button>
-      </div>
+      </div>}
     </li>
   )
 }

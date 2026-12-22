@@ -12,7 +12,7 @@ import './focus.css'
 
 type Props = { db: Db; ready: boolean; act: Actions }
 
-function useEditor(db: Db, act: Actions) {
+export function useEditor(db: Db, act: Actions) {
   const [draft, setDraft] = useState<FocusDraft | null>(null)
   const close = () => setDraft(null)
   const modal = (
@@ -97,7 +97,7 @@ export function ProjectFocus({ db, ready, act, projectId }: Props & { projectId:
   )
 }
 
-function Block({ b, db, now, date, hideProject, act, onEdit }: { b: FocusBlock; db: Db; now: number; date?: boolean; hideProject?: boolean; act: Actions; onEdit: () => void }) {
+export function Block({ b, db, now, date, hideProject, act, onEdit }: { b: FocusBlock; db: Db; now: number; date?: boolean; hideProject?: boolean; act: Actions; onEdit: () => void }) {
   const s = blockState(b, now)
   const name = db.projects.find(p => p.id === b.project_id)?.name ?? 'Project'
   return (
