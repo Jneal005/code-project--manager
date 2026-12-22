@@ -1,11 +1,12 @@
-import { LayoutGrid, ListOrdered, ListTodo, Plus, Timer } from 'lucide-react'
+import { House, LayoutGrid, ListOrdered, ListTodo, Plus, Timer } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { STAGES, type Project } from '../lib/types'
 import { ThemeToggle } from './ThemeToggle'
 import './header.css'
 
 const PAGES = [
-  { route: '', label: 'Library', Icon: LayoutGrid },
+  { route: '', label: 'Home', Icon: House },
+  { route: 'library', label: 'Library', Icon: LayoutGrid },
   { route: 'priority', label: 'Priority', Icon: ListOrdered },
   { route: 'focus', label: 'Focus', Icon: Timer },
   { route: 'todo', label: 'To-do', Icon: ListTodo },
@@ -15,7 +16,7 @@ const PAGES = [
 export function Header({ route = '', projects = [], email, onNew, onPassword }: {
   route?: string; projects?: Project[]; email?: string; onNew?: () => void; onPassword?: () => void
 }) {
-  const current = route === 'board' ? '' : route
+  const current = route === 'board' ? 'library' : route
   // The page changes under a header that never moves, so start the new page from its top.
   const toTop = () => scrollTo(0, 0)
   return (

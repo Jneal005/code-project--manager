@@ -6,6 +6,8 @@ Built with React + TypeScript (Vite) and Supabase (database + sign-in). Hosted o
 
 ## What works now (version 1: Library)
 
+- Home: the page the site opens on. Today's focus blocks on a timeline, the projects in the Now lane with their next step, and
+  the to-dos that are due (or the next few when none are)
 - Project cards: name, one-line description, stage pipeline, progress bar, open problems, last updated
 - Focus: plan blocks of time for a project (date, start, end, feature); a countdown bar runs on every page during a block, and time in finished blocks adds up. Table: `supabase/migrations/0004_focus_blocks.sql`
 - Notifications: a push notification when a focus block starts and when it ends, even with the site closed. Turned on per device on

@@ -4,6 +4,7 @@ import { clearConnection, configured, fromSetupScreen, supabase } from './lib/su
 import { useDb } from './lib/data'
 import { LANES, type Db, type Idea, type Lane, type Project, type RoadmapItem, type Update } from './lib/types'
 import { hasLanes, laneLabel } from './lib/util'
+import { HomePage } from './components/Home'
 import { Library } from './components/Library'
 import { ProjectPage } from './components/ProjectPage'
 import { ProjectForm, type FormState, type ProjectFields } from './components/ProjectForm'
@@ -171,7 +172,6 @@ function Signed({ session }: { session: Session | null }) {
   const closeForm = useCallback(() => setForm(null), [])
   const projectId = route.startsWith('p/') ? route.slice(2) : null
   const focusReady = !missing.includes('focus_blocks')
-  const view = route === 'board' ? 'board' : 'grid'
 
   return (
     <>
@@ -182,7 +182,8 @@ function Signed({ session }: { session: Session | null }) {
         : route === 'priority' ? <PriorityPage db={db} loaded={loaded} act={act} />
         : route === 'focus' ? <FocusPage db={db} ready={focusReady} todosReady={!missing.includes('todos')} loaded={loaded} act={act} />
         : route === 'todo' ? <TodoPage db={db} ready={!missing.includes('todos')} loaded={loaded} act={act} />
-        : <Library db={db} loaded={loaded} view={view} act={act} />}
+        : route === 'library' || route === 'board' ? <Library db={db} loaded={loaded} view={route === 'board' ? 'board' : 'grid'} act={act} />
+        : <HomePage db={db} loaded={loaded} focusReady={focusReady} todosReady={!missing.includes('todos')} act={act} />}
       <ProjectForm state={form} lanes={hasLanes(db)} onClose={closeForm} onSave={async f => {
         const ok = await act.saveProject(f, form, db)
         if (ok) await act.refresh(['playlists', 'playlist_projects'])

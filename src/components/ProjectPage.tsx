@@ -14,7 +14,7 @@ export function ProjectPage({ db, id, loaded, act, focusReady }: { db: Db; id: s
   const [cm, setCm] = useState('')
   useEffect(() => { setWlo(p?.where_left_off ?? '') }, [p?.id, p?.where_left_off])
 
-  if (!p) return <main className="band"><div className="in"><button type="button" className="ghost" onClick={() => act.go('')}>← Library</button>
+  if (!p) return <main className="band"><div className="in"><button type="button" className="ghost" onClick={() => act.go('library')}>← Library</button>
     <p className="muted">{loaded ? 'This project was not found.' : 'Loading…'}</p></div></main>
 
   const s = stats(db, p)
@@ -25,7 +25,7 @@ export function ProjectPage({ db, id, loaded, act, focusReady }: { db: Db; id: s
   return (
     <main className="band">
       <div className="in">
-        <button type="button" className="ghost back" onClick={() => act.go('')}>← Library</button>
+        <button type="button" className="ghost back" onClick={() => act.go('library')}>← Library</button>
         <div className="ph">
           <div className="row"><span className="tag">{stageLabel(p.stage)}</span>
             {p.lane && <span className={'tag lane lane-' + p.lane}>{laneText(p)}</span>}
