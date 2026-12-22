@@ -42,7 +42,7 @@ export function FocusPage({ db, ready, todosReady, loaded, act }: Props & { todo
 
   return (
     <main className="band">
-      <div className="in">
+      <div className="in mid">
         <button type="button" className="ghost back" onClick={() => act.go('')}>← Library</button>
         <div className="fhead">
           <h2>Focus</h2>

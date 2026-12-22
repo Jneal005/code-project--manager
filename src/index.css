@@ -197,3 +197,9 @@ main.band{padding-bottom:96px}
 .details{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin:24px 0;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--zone)}
 .details h3{font-size:15px;margin-bottom:6px}
 .details ul{padding-left:20px;margin:0}
+/* Priority, Focus and To-do: one centered column with a centered title. Rows stay left-aligned so they scan. */
+.in.mid{max-width:960px;margin-inline:auto}
+.mid .prhead,.mid .tdhead{justify-items:center;text-align:center}
+.mid .fhead{flex-direction:column;justify-content:center;text-align:center}
+.mid .fhead .row{justify-content:center}
+.mid .fsetup{margin-inline:auto}

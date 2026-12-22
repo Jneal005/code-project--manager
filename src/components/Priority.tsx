@@ -24,7 +24,7 @@ export function PriorityPage({ db, loaded, act }: { db: Db; loaded: boolean; act
 
   return (
     <main className="band">
-      <div className="in">
+      <div className="in mid">
         <button type="button" className="ghost back" onClick={() => act.go('')}>← Library</button>
         <div className="prhead">
           <h2>Priority list</h2>
