@@ -50,7 +50,7 @@ export function FocusPage({ db, ready, loaded, act }: Props & { loaded: boolean 
             <button type="button" onClick={() => setDraft({ startNow: true })}>Start now</button>
           </div>}
         </div>
-        {!loaded ? <p className="muted">Loading…</p> : !ready ? <SetupPanel act={act}>
+        {!loaded ? <p className="muted">Loading…</p> : !ready ? <SetupPanel db={db} act={act}>
           Focus blocks need a new table in your database.
         </SetupPanel> : <>
           <div className="figs">

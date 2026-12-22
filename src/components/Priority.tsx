@@ -30,7 +30,7 @@ export function PriorityPage({ db, loaded, act }: { db: Db; loaded: boolean; act
           <h2>Priority list</h2>
           <p className="muted">Judge new ideas on three questions: does it fit my values, is it useful, is it entertaining?</p>
         </div>
-        {!loaded ? <p className="muted">Loading…</p> : !ready ? <SetupPanel act={act}>
+        {!loaded ? <p className="muted">Loading…</p> : !ready ? <SetupPanel db={db} act={act}>
           The priority list needs your lanes, your 24 projects and the lane playlists loaded.
         </SetupPanel> : <>
           {LANES.map(l => {

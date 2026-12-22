@@ -56,7 +56,7 @@ Never reset data: change the schema with a new migration file that keeps existin
 6. Open the site's Priority, Focus or To-do page and use **Copy the setup code**, then paste it into the
    SQL Editor and run it. That single paste (built in `src/lib/setupSql.ts`) covers all three pages:
    migrations 0003 to 0005, J's 24 projects and lane playlists, and the first focus block and to-dos.
-   It never deletes anything and is safe to run twice.
+   It never deletes anything, and it leaves out the 24-project part once lanes are loaded.
 
 **Priority lanes:** each project can sit in one lane (Now, Next, Later, Parked, Dropped). Change it
 with **Edit > Priority lane**: the project moves to the end of that lane and into the matching

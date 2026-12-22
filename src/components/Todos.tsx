@@ -28,7 +28,7 @@ export function TodoPage({ db, ready, loaded, act }: { db: Db; ready: boolean; l
           <p className="muted">Quick tasks and errands. Steps that build a project go on its roadmap.</p>
         </div>
         {!loaded ? <p className="muted">Loading…</p> : !ready ? (
-          <SetupPanel act={act}>
+          <SetupPanel db={db} act={act}>
             The to-do list needs a new table in your database.
           </SetupPanel>
         ) : <>
