@@ -1,5 +1,5 @@
 import type { GoogleGenAI } from '@google/genai'
-import { HttpError, POST, ask, cleanSuggestions, parseRequest, rateLimited } from '../api/assistant'
+import { AllModelsBusy, HttpError, POST, ask, withFallback, cleanSuggestions, parseRequest, rateLimited } from '../api/assistant'
 
 const eq = (a: unknown, b: unknown, m: string) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.error('FAIL', m, a, b); process.exit(1) } console.log('ok', m) }
 const status = (f: () => unknown) => { try { f(); return 200 } catch (e) { return e instanceof HttpError ? e.status : -1 } }
@@ -49,3 +49,28 @@ let blocked = 0
 for (let i = 0; i < 45; i++) if (rateLimited(t0 + i)) blocked++
 eq(blocked, 5, '41st message in 10 minutes is refused')
 eq(rateLimited(t0 + 11 * 60 * 1000), false, 'allowed again after the window')
+
+// Busy model: retry once, then the lighter models. Wrong key: stop at once.
+const { ApiError } = await import('@google/genai')
+const err = (status: number) => new ApiError({ status, message: 'x' })
+const opts = { models: ['main', 'main', 'lite', 'lite2'], waitMs: 1, budgetMs: 50000 }
+const tried: string[] = []
+eq(await withFallback(async m => { tried.push(m); if (m !== 'lite') throw err(503); return 'ok' }, opts), 'ok', 'falls back to the lighter model')
+eq(tried, ['main', 'main', 'lite'], 'retried the main model once first')
+const tried2: string[] = []
+eq(await withFallback(async m => { tried2.push(m); if (tried2.length === 1) throw err(503); return m }, opts), 'main', 'a second try on the main model can succeed')
+let busy: unknown
+try { await withFallback(async () => { throw err(503) }, opts) } catch (e) { busy = e }
+eq(busy instanceof AllModelsBusy && busy.status, 503, 'all busy gives a plain busy error')
+let quota: unknown
+try { await withFallback(async m => { throw err(m.startsWith('lite') ? 429 : 503) }, opts) } catch (e) { quota = e }
+eq((quota as AllModelsBusy).status, 429, 'out of quota is reported as the limit')
+const tried3: string[] = []
+let keyErr: unknown
+try { await withFallback(async m => { tried3.push(m); throw err(403) }, opts) } catch (e) { keyErr = e }
+eq([tried3.length, (keyErr as { status: number }).status], [1, 403], 'a bad key is not retried')
+const tried4: string[] = []
+eq(await withFallback(async m => { tried4.push(m); if (m === 'main') throw err(503); if (m === 'lite') throw err(404); return m }, opts), 'lite2', 'a missing fallback model is skipped')
+const slow = Date.now()
+try { await withFallback(async () => { await new Promise(r => setTimeout(r, 30)); throw err(503) }, { models: ['a', 'b', 'c', 'd', 'e'], waitMs: 1, budgetMs: 12550 }) } catch { /* expected */ }
+eq(Date.now() - slow < 1000, true, 'stops trying when the time budget runs out')
