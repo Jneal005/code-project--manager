@@ -1,10 +1,9 @@
-import { useState } from 'react'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import type { Actions } from '../App'
 import { LANES, type Db, type Lane, type Project } from '../lib/types'
 import { nextStep } from '../lib/roadmap'
 import { hasLanes, roleLabel, stageLabel, stats } from '../lib/util'
-import { baseUrl, supabase } from '../lib/supabase'
+import { SetupPanel } from './SetupPanel'
 import setupSql from '../../supabase/seed_2026-12-21_lanes.sql?raw'
 import './priority.css'
 
@@ -32,7 +31,9 @@ export function PriorityPage({ db, loaded, act }: { db: Db; loaded: boolean; act
           <h2>Priority list</h2>
           <p className="muted">Judge new ideas on three questions: does it fit my values, is it useful, is it entertaining?</p>
         </div>
-        {!loaded ? <p className="muted">Loading…</p> : !ready ? <Setup act={act} /> : <>
+        {!loaded ? <p className="muted">Loading…</p> : !ready ? <SetupPanel sql={setupSql} recheck={() => act.refresh(['projects', 'playlists', 'playlist_projects', 'roadmap_items'])} notYet="If the list still doesn’t show, wait a few seconds and check again.">
+          The priority list needs your lanes loaded: this adds the lane columns, your 24 projects and the Now / Next / Later / Parked / Dropped playlists. Nothing is deleted.
+        </SetupPanel> : <>
           {LANES.map(l => {
             const ps = inLane(l.key)
             const suggested = ps.some(p => p.lane_suggested)
@@ -96,24 +97,5 @@ function Row({ p, n, db, act, up, down }: { p: Project; n?: number; db: Db; act:
         </select>
       </div>
     </li>
-  )
-}
-
-function Setup({ act }: { act: Actions }) {
-  const [msg, setMsg] = useState('')
-  const url = (supabase as unknown as { supabaseUrl?: string } | null)?.supabaseUrl ?? ''
-  const ref = /^https:\/\/([a-z0-9]+)\.supabase\.co$/.exec(baseUrl(url))?.[1]
-  return (
-    <div className="panel fsetup">
-      <h2>One-time setup</h2>
-      <p>The priority list needs your lanes loaded: this adds the lane columns, your 24 projects and the Now / Next / Later / Parked / Dropped playlists. Nothing is deleted.</p>
-      <ol>
-        <li><button type="button" className="pri" onClick={() => navigator.clipboard.writeText(setupSql).then(() => setMsg('Copied. Now open the SQL editor.'), () => setMsg('Copying was blocked. Open "Show the code" and copy it by hand.'))}>Copy the setup code</button></li>
-        <li><a href={ref ? `https://supabase.com/dashboard/project/${ref}/sql/new` : 'https://supabase.com/dashboard'} target="_blank" rel="noreferrer">Open the Supabase SQL editor</a>, paste, and click Run.</li>
-        <li><button type="button" onClick={async () => { setMsg('Checking…'); await act.refresh(['projects', 'playlists', 'playlist_projects', 'roadmap_items']); setMsg('If the list still doesn\u2019t show, wait a few seconds and check again.') }}>Check again</button></li>
-      </ol>
-      {msg && <p role="status">{msg}</p>}
-      <details><summary>Show the code</summary><pre>{setupSql}</pre></details>
-    </div>
   )
 }

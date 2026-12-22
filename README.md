@@ -8,6 +8,8 @@ Built with React + TypeScript (Vite) and Supabase (database + sign-in). Hosted o
 
 - Project cards: name, one-line description, stage pipeline, progress bar, open problems, last updated
 - Focus: plan blocks of time for a project (date, start, end, feature); a countdown bar runs on every page during a block, and time in finished blocks adds up. Needs `supabase/migrations/0004_focus_blocks.sql` (the Focus page walks you through it)
+- To-do: quick tasks with an optional project and due date. Separate from the roadmap: a to-do never counts toward progress, and
+  "Move to roadmap" turns one into a step. Needs `supabase/migrations/0005_todos.sql` (the To-do page walks you through it)
 - Grid view and Board view (grouped by stage)
 - Add, edit, archive and restore projects; click a pipeline step to change stage
 - Likes, comments, playlists
@@ -33,6 +35,7 @@ Nothing is a manual number.
 | roadmap_items | Milestones and steps; drives the progress bar |
 | problems | Bugs/blockers with severity, status and solution |
 | focus_blocks | Time set aside for a project: start, end, task, and planned / done / skipped |
+| todos | Quick tasks, optionally linked to a project; `done_at` is set when checked off |
 | reminders | "Work on X at 5pm" (feature comes later) |
 
 Every row has a `user_id`, and Row Level Security means each signed-in person sees only their own rows.

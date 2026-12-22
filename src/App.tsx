@@ -12,11 +12,12 @@ import { Login, SetPassword, Setup } from './components/Login'
 import { Modal } from './components/Modal'
 import { Assistant } from './components/Assistant'
 import { ThemeToggle } from './components/ThemeToggle'
-import { ListOrdered, Timer } from 'lucide-react'
+import { ListOrdered, ListTodo, Timer } from 'lucide-react'
 import { PriorityPage } from './components/Priority'
-import type { FocusBlock } from './lib/types'
+import type { FocusBlock, Todo } from './lib/types'
 import type { FocusFields } from './components/FocusForm'
 import { FocusPage } from './components/Focus'
+import { TodoPage, type TodoFields } from './components/Todos'
 import { FocusBar } from './components/FocusBar'
 import { REQUIRE_LOGIN } from './lib/config'
 
@@ -124,6 +125,21 @@ function useActions(write: ReturnType<typeof useDb>['write'], setForm: (f: FormS
       .update({ ends_at: new Date(Math.max(Date.now(), Date.parse(b.ends_at)) + minutes * 60_000).toISOString() }).eq('id', b.id)),
     deleteBlock: (id: string) => write(['focus_blocks'], () => sb.from('focus_blocks').delete().eq('id', id)),
     reloadBlocks: () => write(['focus_blocks'], async () => ({ error: null })),
+    addTodo: (f: TodoFields) => write(['todos'], () => sb.from('todos').insert(f)),
+    updateTodo: (id: string, f: TodoFields) => write(['todos'], () => sb.from('todos').update(f).eq('id', id)),
+    /** Finishing a linked to-do counts as work on its project. */
+    checkTodo: async (t: Todo, done: boolean) => {
+      const ok = await write(['todos'], () => sb.from('todos').update({ done_at: done ? now() : null }).eq('id', t.id))
+      if (ok && done && t.project_id) await write(['projects'], () => sb.from('projects').update({ updated_at: now() }).eq('id', t.project_id!))
+      return ok
+    },
+    deleteTodo: (id: string) => write(['todos'], () => sb.from('todos').delete().eq('id', id)),
+    /** Moves it, so the same task never sits in both lists. The step is saved before the to-do is removed. */
+    todoToRoadmap: async (t: Todo, project_id: string, db: Db) => {
+      const position = Math.max(-1, ...db.roadmap_items.filter(r => r.project_id === project_id).map(r => r.position)) + 1
+      const ok = await write(['roadmap_items'], () => sb.from('roadmap_items').insert({ project_id, title: t.title, due_date: t.due_date, is_milestone: false, priority: 2, position }))
+      return ok && write(['todos'], () => sb.from('todos').delete().eq('id', t.id))
+    },
     addComment: (parent_id: string, body: string) => write(['comments'], () => sb.from('comments').insert({ parent_type: 'project', parent_id, body })),
     addRoadmap: async (r: Omit<RoadmapItem, 'id' | 'status'>) => {
       const ok = await write(['roadmap_items'], () => sb.from('roadmap_items').insert(r))
@@ -167,6 +183,7 @@ function Signed({ session }: { session: Session | null }) {
       {projectId ? <ProjectPage db={db} id={projectId} loaded={loaded} act={act} focusReady={focusReady} />
         : route === 'priority' ? <PriorityPage db={db} loaded={loaded} act={act} />
         : route === 'focus' ? <FocusPage db={db} ready={focusReady} loaded={loaded} act={act} />
+        : route === 'todo' ? <TodoPage db={db} ready={!missing.includes('todos')} loaded={loaded} act={act} />
         : <Library db={db} loaded={loaded} view={view} act={act} />}
       <ProjectForm state={form} lanes={hasLanes(db)} onClose={closeForm} onSave={async f => {
         const ok = await act.saveProject(f, form, db)
@@ -194,6 +211,7 @@ function Header({ email, onNew, onPassword }: { email?: string; onNew?: () => vo
           <ThemeToggle />
           {onNew && <button type="button" className="ghost light theme" onClick={() => { location.hash = 'priority' }}><ListOrdered size={20} aria-hidden="true" /><span>Priority</span></button>}
           {onNew && <button type="button" className="ghost light theme" onClick={() => { location.hash = 'focus' }}><Timer size={20} aria-hidden="true" /><span>Focus</span></button>}
+          {onNew && <button type="button" className="ghost light theme" onClick={() => { location.hash = 'todo' }}><ListTodo size={20} aria-hidden="true" /><span>To-do</span></button>}
           {onNew && <button type="button" className="pri" onClick={onNew}>+ New project</button>}
           {onPassword && <>
             <button type="button" className="ghost light" onClick={onPassword}>Set password</button>

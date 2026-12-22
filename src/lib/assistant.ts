@@ -1,4 +1,5 @@
 import type { Db, Project } from './types'
+import { openTodos } from './todos'
 
 export interface ChatMessage { role: 'user' | 'assistant'; content: string }
 export interface Suggestion { project_id: string; title: string; is_milestone: boolean; priority: number; due_date: string | null; why: string }
@@ -58,7 +59,8 @@ export function buildContext(db: Db, focusId: string | null, now = new Date()) {
   }
   const brief = (p: Project) => p.id !== focusId && (p.lane === 'parked' || p.lane === 'dropped')
   const rows: object[] = list.map(p => brief(p) ? short(p) : full(p))
-  const pack = () => JSON.stringify({ today, lanes_set_up: lanesReady, looking_at_project_id: focusId, projects: rows })
+  const todos_open = openTodos(db.todos).slice(0, 40).map(t => ({ title: t.title, project_id: t.project_id, due: t.due_date }))
+  const pack = () => JSON.stringify({ today, lanes_set_up: lanesReady, looking_at_project_id: focusId, todos_open, projects: rows })
   let out = pack()
   // Too big: shorten from the least important end, never the project J is looking at.
   for (let k = list.length - 1; out.length > CONTEXT_BUDGET && k >= 0; k--) {
