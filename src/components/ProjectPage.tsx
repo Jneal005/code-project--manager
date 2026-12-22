@@ -4,6 +4,7 @@ import type { Db } from '../lib/types'
 import { featureList, fmtDate, laneText, roleLabel, stageLabel, stats, toDate, today } from '../lib/util'
 import { Pipeline } from './Pipeline'
 import { Roadmap } from './Roadmap'
+import { ProjectTodos } from './Todos'
 import { ProjectFocus } from './Focus'
 
 export function ProjectPage({ db, id, loaded, act, focusReady }: { db: Db; id: string; loaded: boolean; act: Actions; focusReady: boolean }) {
@@ -52,6 +53,7 @@ export function ProjectPage({ db, id, loaded, act, focusReady }: { db: Db; id: s
           {p.notes && <section><h3>Notes</h3><p>{p.notes}</p></section>}
         </div>}
         <Roadmap db={db} projectId={p.id} act={act} />
+        <ProjectTodos db={db} projectId={id} act={act} />
         <ProjectFocus key={p.id} db={db} ready={loaded && focusReady} act={act} projectId={p.id} />
         <div className="cols">
           <section>

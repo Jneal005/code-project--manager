@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "posttest": "tsx tests/focus.test.ts",
+    "posttest": "tsx tests/focus.test.ts && tsx tests/todos.test.ts",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",

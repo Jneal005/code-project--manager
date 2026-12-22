@@ -1,0 +1,9 @@
+.tdhead{display:grid;gap:4px;margin-bottom:20px}
+.tdhead h2{font-size:clamp(32px,5vw,48px);line-height:1.05}
+.tdempty{margin-top:20px}
+.tdgroup{margin-top:28px;display:grid;gap:10px}
+.tdgroup h3{font-size:22px}
+.tdgroup h3 .muted{font-size:15px;font-weight:400}
+.tdgroup summary{cursor:pointer;font-weight:600;min-height:44px;align-content:center}
+.tdproject{max-width:100%}
+.addstep .tdproject select{width:240px;max-width:100%}

@@ -3,7 +3,7 @@ import type { Actions } from '../App'
 import type { Db, FocusBlock } from '../lib/types'
 import { blockState, clock, dateKey, dayLabel, end, focusedMs, span, start, timeRange, weekStart } from '../lib/focus'
 import { useNow } from '../lib/useNow'
-import { baseUrl, supabase } from '../lib/supabase'
+import { SetupPanel } from './SetupPanel'
 import { FocusForm, type FocusDraft } from './FocusForm'
 import { Modal } from './Modal'
 import setupSql from '../../supabase/migrations/0004_focus_blocks.sql?raw'
@@ -51,7 +51,9 @@ export function FocusPage({ db, ready, loaded, act }: Props & { loaded: boolean 
             <button type="button" onClick={() => setDraft({ startNow: true })}>Start now</button>
           </div>}
         </div>
-        {!loaded ? <p className="muted">Loading…</p> : !ready ? <Setup act={act} /> : <>
+        {!loaded ? <p className="muted">Loading…</p> : !ready ? <SetupPanel sql={setupSql} recheck={act.reloadBlocks} notYet="Not there yet. If you just ran it, wait a few seconds and check again.">
+          Focus blocks need one new table in your database. Your projects are not changed.
+        </SetupPanel> : <>
           <div className="figs">
             <div className="fig"><b>{span(planned)}</b><span>Planned today</span></div>
             <div className="fig"><b>{span(focusedMs(blocks, weekStart(today)))}</b><span>Done this week</span></div>
@@ -119,25 +121,5 @@ function Block({ b, db, now, date, hideProject, act, onEdit }: { b: FocusBlock; 
         <button type="button" className="ghost" aria-label={`Delete focus block for ${name}`} onClick={() => confirm('Delete this focus block?') && act.deleteBlock(b.id)}>✕</button>
       </div>
     </li>
-  )
-}
-
-/** Shown until migration 0004 has run, so the rest of the app keeps working without it. */
-function Setup({ act }: { act: Actions }) {
-  const [msg, setMsg] = useState('')
-  const url = (supabase as unknown as { supabaseUrl?: string } | null)?.supabaseUrl ?? ''
-  const ref = /^https:\/\/([a-z0-9]+)\.supabase\.co$/.exec(baseUrl(url))?.[1]
-  return (
-    <div className="panel fsetup">
-      <h2>One-time setup</h2>
-      <p>Focus blocks need one new table in your database. Your projects are not changed.</p>
-      <ol>
-        <li><button type="button" className="pri" onClick={() => navigator.clipboard.writeText(setupSql).then(() => setMsg('Copied. Now open the SQL editor.'), () => setMsg('Copying was blocked. Open "Show the code" and copy it by hand.'))}>Copy the setup code</button></li>
-        <li><a href={ref ? `https://supabase.com/dashboard/project/${ref}/sql/new` : 'https://supabase.com/dashboard'} target="_blank" rel="noreferrer">Open the Supabase SQL editor</a>, paste, and click Run.</li>
-        <li><button type="button" onClick={async () => { setMsg('Checking…'); await act.reloadBlocks(); setMsg('Not there yet. If you just ran it, wait a few seconds and check again.') }}>Check again</button></li>
-      </ol>
-      {msg && <p role="status">{msg}</p>}
-      <details><summary>Show the code</summary><pre>{setupSql}</pre></details>
-    </div>
   )
 }

@@ -45,13 +45,16 @@ export interface Reminder { id: string; project_id: string | null; remind_at: st
 /** Time set aside for a project. starts_at/ends_at are the timer: it runs whenever now is between them. */
 export interface FocusBlock { id: string; project_id: string; task: string; starts_at: string; ends_at: string; status: 'planned' | 'done' | 'skipped' }
 
+/** A quick task, on its own or linked to a project. Never counts toward progress; roadmap steps do that. */
+export interface Todo { id: string; project_id: string | null; title: string; due_date: string | null; done_at: string | null; created_at: string }
+
 export interface Db {
   projects: Project[]; playlists: Playlist[]; playlist_projects: PlaylistProject[]; ideas: Idea[]
   comments: Comment[]; updates: Update[]; roadmap_items: RoadmapItem[]; problems: Problem[]; reminders: Reminder[]
-  focus_blocks: FocusBlock[]
+  focus_blocks: FocusBlock[]; todos: Todo[]
 }
 export type Table = keyof Db
-export const TABLES: Table[] = ['projects', 'playlists', 'playlist_projects', 'ideas', 'comments', 'updates', 'roadmap_items', 'problems', 'reminders', 'focus_blocks']
+export const TABLES: Table[] = ['projects', 'playlists', 'playlist_projects', 'ideas', 'comments', 'updates', 'roadmap_items', 'problems', 'reminders', 'focus_blocks', 'todos']
 /** Tables from newer migrations. Until J runs them, the app works without these. */
-export const OPTIONAL_TABLES: Table[] = ['focus_blocks']
-export const emptyDb = (): Db => ({ projects: [], playlists: [], playlist_projects: [], ideas: [], comments: [], updates: [], roadmap_items: [], problems: [], reminders: [], focus_blocks: [] })
+export const OPTIONAL_TABLES: Table[] = ['focus_blocks', 'todos']
+export const emptyDb = (): Db => ({ projects: [], playlists: [], playlist_projects: [], ideas: [], comments: [], updates: [], roadmap_items: [], problems: [], reminders: [], focus_blocks: [], todos: [] })
