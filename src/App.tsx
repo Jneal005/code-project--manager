@@ -9,6 +9,7 @@ import { ProjectForm, type FormState, type ProjectFields } from './components/Pr
 import { PlaylistPicker } from './components/PlaylistPicker'
 import { Login, SetPassword, Setup } from './components/Login'
 import { Modal } from './components/Modal'
+import { Assistant } from './components/Assistant'
 import { ThemeToggle } from './components/ThemeToggle'
 import { Timer } from 'lucide-react'
 import type { FocusBlock } from './lib/types'
@@ -119,6 +120,7 @@ function Signed({ session }: { session: Session | null }) {
         : <Library db={db} loaded={loaded} view={view} act={act} />}
       <ProjectForm state={form} onClose={closeForm} onSave={f => act.saveProject(f, form)} />
       <PlaylistPicker db={db} projectId={picker} act={act} onClose={() => setPicker(null)} />
+      {loaded && <Assistant db={db} projectId={projectId} act={act} />}
       <Modal open={pwOpen} onClose={() => setPwOpen(false)} title="Set password">
         {pwOpen && <SetPassword onDone={() => setPwOpen(false)} />}
       </Modal>
