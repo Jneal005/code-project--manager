@@ -1,4 +1,4 @@
-.fbar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px clamp(16px,2vw,32px) 13px;background:light-dark(#0b1a4a,#1a2a66);color:#fff}
+.fbar{position:sticky;top:var(--hd-h);z-index:20;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px clamp(16px,2vw,32px) 13px;background:light-dark(#0b1a4a,#1a2a66);color:#fff}
 .fbar.ended{background:light-dark(#fff1c2,#4a3a08);color:light-dark(#3d2c00,#ffeeb8)}
 .fbar.upcoming{background:var(--zone);color:var(--ink)}
 .fbar svg{flex:none}

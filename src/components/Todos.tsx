@@ -22,7 +22,6 @@ export function TodoPage({ db, ready, loaded, act }: { db: Db; ready: boolean; l
   return (
     <main className="band">
       <div className="in mid">
-        <button type="button" className="ghost back" onClick={() => act.go('')}>← Library</button>
         <div className="tdhead">
           <h2>To-do</h2>
           <p className="muted">Quick tasks and errands. Steps that build a project go on its roadmap.</p>
