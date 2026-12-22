@@ -23,13 +23,6 @@ label{font-weight:500}
 label.chk{display:inline-flex;gap:10px;align-items:center;min-height:44px;font-weight:400}
 code{overflow-wrap:anywhere}
 
-header.top{background:var(--co);color:#fff}
-header .in{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
-h1{font-size:clamp(28px,4vw,40px);letter-spacing:-.01em}
-h1 a{text-decoration:none}
-header p{opacity:.85;font-size:15px}
-header .pri{background:#fff;color:#1240e0;border-color:#fff}
-.ghost.light{color:#fff}
 .ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .tools{padding-block:14px;border-bottom:1px solid var(--line)}
 .tog{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}

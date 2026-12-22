@@ -19,7 +19,7 @@ export function ThemeToggle() {
   useEffect(() => { applyTheme(t); try { if (t === 'system') localStorage.removeItem(KEY); else localStorage.setItem(KEY, t) } catch { /* ignore */ } }, [t])
   const Icon = t === 'light' ? Sun : t === 'dark' ? Moon : Monitor
   return (
-    <button type="button" className="ghost light theme" title={LABEL[t] + ' (click to change)'} aria-label={LABEL[t] + '. Click to change.'} onClick={() => setT(NEXT[t])}>
+    <button type="button" className="ghost theme" title={LABEL[t] + ' (click to change)'} aria-label={LABEL[t] + '. Click to change.'} onClick={() => setT(NEXT[t])}>
       <Icon size={20} aria-hidden="true" /><span>{t === 'system' ? 'Auto' : t === 'light' ? 'Light' : 'Dark'}</span>
     </button>
   )
