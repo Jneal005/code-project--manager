@@ -11,8 +11,7 @@ import { PlaylistPicker } from './components/PlaylistPicker'
 import { Login, SetPassword, Setup } from './components/Login'
 import { Modal } from './components/Modal'
 import { Assistant } from './components/Assistant'
-import { ThemeToggle } from './components/ThemeToggle'
-import { ListOrdered, ListTodo, Timer } from 'lucide-react'
+import { Header } from './components/Header'
 import { PriorityPage } from './components/Priority'
 import type { FocusBlock, Todo } from './lib/types'
 import type { FocusFields } from './components/FocusForm'
@@ -176,7 +175,7 @@ function Signed({ session }: { session: Session | null }) {
 
   return (
     <>
-      <Header email={session?.user.email} onNew={act.create} onPassword={session ? () => setPwOpen(true) : undefined} />
+      <Header route={route} projects={db.projects} email={session?.user.email} onNew={act.create} onPassword={session ? () => setPwOpen(true) : undefined} />
       <FocusBar db={db} act={act} />
       {error && <p className="band err" role="alert">{error} <button type="button" className="ghost" onClick={() => setError('')}>Dismiss</button></p>}
       {projectId ? <ProjectPage db={db} id={projectId} loaded={loaded} act={act} focusReady={focusReady} />
@@ -195,30 +194,6 @@ function Signed({ session }: { session: Session | null }) {
         {pwOpen && <SetPassword onDone={() => setPwOpen(false)} />}
       </Modal>
     </>
-  )
-}
-
-function Header({ email, onNew, onPassword }: { email?: string; onNew?: () => void; onPassword?: () => void }) {
-  return (
-    <header className="top band">
-      <div className="in">
-        <div>
-          <h1><a href="#">Code Project Management</a></h1>
-          <p>Every project, from idea to public.</p>
-        </div>
-        <div className="ctl">
-          <ThemeToggle />
-          {onNew && <button type="button" className="ghost light theme" onClick={() => { location.hash = 'priority' }}><ListOrdered size={20} aria-hidden="true" /><span>Priority</span></button>}
-          {onNew && <button type="button" className="ghost light theme" onClick={() => { location.hash = 'focus' }}><Timer size={20} aria-hidden="true" /><span>Focus</span></button>}
-          {onNew && <button type="button" className="ghost light theme" onClick={() => { location.hash = 'todo' }}><ListTodo size={20} aria-hidden="true" /><span>To-do</span></button>}
-          {onNew && <button type="button" className="pri" onClick={onNew}>+ New project</button>}
-          {onPassword && <>
-            <button type="button" className="ghost light" onClick={onPassword}>Set password</button>
-            <button type="button" className="ghost light" title={email} onClick={() => supabase!.auth.signOut()}>Sign out</button>
-          </>}
-        </div>
-      </div>
-    </header>
   )
 }
 
