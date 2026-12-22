@@ -13,10 +13,12 @@
 import { ApiError, GoogleGenAI } from '@google/genai'
 
 // Set GEMINI_MODEL in Vercel to switch models without a code change.
-const MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash'
+// gemini-3.5-flash-lite: live tests on 2026-12-22 answered in 1 to 3 s, while
+// gemini-3.8-flash hit the 20 s timeout every time on the free tier.
+const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
 // Lighter free-tier models to try when the main one is busy (503) or out of quota (429).
 // Each model has its own free quota. Override with GEMINI_FALLBACK_MODELS="a,b".
-const FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS || 'gemini-3.5-flash-lite,gemini-3.1-flash-lite').split(',').map(s => s.trim()).filter(Boolean)
+const FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS || 'gemini-3.1-flash-lite,gemini-3.8-flash').split(',').map(s => s.trim()).filter(Boolean)
 // Busy or temporary errors worth another try (Gemini's troubleshooting guide: retry 429, 408 and 5xx).
 const RETRYABLE = new Set([408, 429, 500, 502, 503, 504])
 const ATTEMPT_TIMEOUT_MS = 20000
