@@ -21,7 +21,7 @@ export function TodoPage({ db, ready, loaded, act }: { db: Db; ready: boolean; l
 
   return (
     <main className="band">
-      <div className="in">
+      <div className="in mid">
         <button type="button" className="ghost back" onClick={() => act.go('')}>← Library</button>
         <div className="tdhead">
           <h2>To-do</h2>
