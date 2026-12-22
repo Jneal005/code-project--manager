@@ -43,7 +43,9 @@ export interface Problem { id: string; project_id: string; title: string; severi
 export interface Reminder { id: string; project_id: string | null; remind_at: string; note: string; done: boolean }
 
 /** Time set aside for a project. starts_at/ends_at are the timer: it runs whenever now is between them. */
-export interface FocusBlock { id: string; project_id: string; task: string; starts_at: string; ends_at: string; status: 'planned' | 'done' | 'skipped' }
+export interface FocusBlock { id: string; project_id: string; task: string; starts_at: string; ends_at: string; status: 'planned' | 'done' | 'skipped'
+  /** Minutes before the start for an early alert; null for none. Missing until migration 0008 has run. */
+  alert_minutes?: number | null }
 
 /** A quick task, on its own or linked to a project. Never counts toward progress; roadmap steps do that. */
 export interface Todo { id: string; project_id: string | null; title: string; due_date: string | null; done_at: string | null; created_at: string }

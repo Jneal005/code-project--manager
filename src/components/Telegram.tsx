@@ -8,7 +8,7 @@ const LINE = "select push.telegram_connect('PASTE YOUR TOKEN HERE');"
 const TEXT: Record<Exclude<TelegramState, 'setup'>, string> = {
   off: 'Get the same alerts as Telegram messages, on your phone too, even when this computer is off.',
   waiting: 'Almost there. In Telegram, open your new bot, press Start, and send it the code the SQL editor showed you.',
-  on: 'Connected. You get a message when a block starts and when it ends.',
+  on: 'Connected. You get a message when a block starts and when it ends, plus any early alert you pick on the block.',
   bad_token: 'Telegram did not accept the bot token. Copy it from BotFather again and repeat the steps.',
   blocked: "Your bot can't write to you, probably because it was blocked or its chat was deleted. Unblock it, or repeat the steps.",
 }

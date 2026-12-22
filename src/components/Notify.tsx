@@ -11,8 +11,8 @@ const TEXT: Record<PushState, string> = {
   setup: 'Notifications need one more setup step in your database before they can be turned on.',
   preparing: 'Getting notifications ready. This takes a few seconds, once.',
   blocked: 'Notifications are blocked for this site. Click the icon left of the web address, allow notifications, then reload.',
-  off: 'Get a notification when a block starts and when it ends, even with this site closed.',
-  on: 'On for this device. You get a notification when a block starts and when it ends, even with this site closed.',
+  off: 'Get a notification when a block starts and when it ends, plus an early one if you pick it on the block, even with this site closed.',
+  on: 'On for this device. You get a notification when a block starts and when it ends, plus any early alert you pick on the block, even with this site closed.',
 }
 
 /** The notification switch for this device. */

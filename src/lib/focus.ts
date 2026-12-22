@@ -16,6 +16,11 @@ export function blockState(b: FocusBlock, now: number): BlockState {
 const SOON = 10 * MIN
 const RECENT = 12 * 60 * MIN
 
+/** Early alert choices, in minutes before the start. */
+export const ALERTS = [5, 10, 15, 30, 60]
+/** False until migration 0008 has added the column. */
+export const hasAlerts = (blocks: FocusBlock[]) => !blocks.length || blocks.some(b => b.alert_minutes !== undefined)
+
 /** The one block the timer bar should show: running now, else just finished, else about to start. */
 export function barBlock(blocks: FocusBlock[], now: number): { block: FocusBlock; state: 'live' | 'ended' | 'upcoming' } | null {
   const of = (s: BlockState) => blocks.filter(b => blockState(b, now) === s)
