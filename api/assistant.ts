@@ -14,6 +14,13 @@ import { ApiError, GoogleGenAI } from '@google/genai'
 
 // Set GEMINI_MODEL in Vercel to switch models without a code change.
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash'
+// Lighter free-tier models to try when the main one is busy (503) or out of quota (429).
+// Each model has its own free quota. Override with GEMINI_FALLBACK_MODELS="a,b".
+const FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS || 'gemini-3.5-flash-lite,gemini-3.1-flash-lite').split(',').map(s => s.trim()).filter(Boolean)
+// Busy or temporary errors worth another try (Gemini's troubleshooting guide: retry 429, 408 and 5xx).
+const RETRYABLE = new Set([408, 429, 500, 502, 503, 504])
+const ATTEMPT_TIMEOUT_MS = 25000
+const TOTAL_BUDGET_MS = 50000 // stays inside the function's 60 second limit (vercel.json)
 const MAX_MESSAGES = 30
 const MAX_MESSAGE_CHARS = 4000
 const MAX_CONTEXT_CHARS = 120000
@@ -131,6 +138,37 @@ function projectIdsIn(context: string) {
   } catch { return new Set<string>() }
 }
 
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+const statusOf = (e: unknown) => e instanceof ApiError ? e.status : (e as Error)?.name === 'TimeoutError' || (e as Error)?.name === 'AbortError' ? 504 : 0
+
+/** All the AI models were busy or out of quota. */
+export class AllModelsBusy extends Error {
+  status: number
+  constructor(status: number) { super('all models busy'); this.status = status }
+}
+
+/**
+ * Runs a call on the main model, once more after a short wait if it was busy,
+ * then on each fallback model. Errors that a retry can't fix (bad key, bad
+ * request) are thrown straight away.
+ */
+export async function withFallback<T>(call: (model: string) => Promise<T>, opts = { models: [MODEL, MODEL, ...FALLBACK_MODELS], waitMs: 1500, budgetMs: TOTAL_BUDGET_MS }): Promise<T> {
+  const start = Date.now()
+  let last = 0
+  for (let i = 0; i < opts.models.length; i++) {
+    if (i > 0 && Date.now() - start > opts.budgetMs - ATTEMPT_TIMEOUT_MS / 2) break
+    // Only wait before re-trying the same model; switching models needs no wait.
+    if (i > 0 && opts.models[i] === opts.models[i - 1]) await sleep(opts.waitMs)
+    try { return await call(opts.models[i]) } catch (e) {
+      const st = statusOf(e)
+      if (!RETRYABLE.has(st) && !(st === 404 && i > 0)) throw e
+      console.warn(`Gemini ${opts.models[i]} failed with ${st}; trying the next option`)
+      last = st === 404 ? last : st
+    }
+  }
+  throw new AllModelsBusy(last || 503)
+}
+
 export async function ask(ai: GoogleGenAI, messages: ChatMessage[], context: string): Promise<AssistantReply> {
   const today = new Date().toISOString().slice(0, 10)
   // The project data goes in front of the conversation as the first user turn.
@@ -139,11 +177,11 @@ export async function ask(ai: GoogleGenAI, messages: ChatMessage[], context: str
     { role: 'assistant', content: 'Got it. I have your project data.' },
     ...messages,
   ]
-  const res = await ai.models.generateContent({
-    model: MODEL,
+  const request = {
     contents: turns.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
     config: { systemInstruction: SYSTEM, responseMimeType: 'application/json', responseJsonSchema: OUTPUT_SCHEMA, maxOutputTokens: 8192 },
-  })
+  }
+  const res = await withFallback(model => ai.models.generateContent({ model, ...request, config: { ...request.config, abortSignal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS) } }))
   const text = res.text ?? ''
   let parsed: { reply?: unknown; suggestions?: unknown }
   try { parsed = JSON.parse(text) } catch {
@@ -165,13 +203,16 @@ export async function POST(request: Request): Promise<Response> {
     return json(200, await ask(ai, messages, context))
   } catch (e) {
     if (e instanceof HttpError) return json(e.status, { error: e.message })
+    if (e instanceof AllModelsBusy) return json(503, { error: e.status === 429
+      ? "The free AI limit is used up for now. Wait a minute and try again. If it keeps happening, today's limit is used up and it resets tomorrow."
+      : "Google's free AI is busy right now. Wait a minute and try again." })
     if (e instanceof ApiError) {
       console.error('Gemini error', e.status, e.message)
       if (e.status === 429) return json(429, { error: 'The free AI limit is used up for now. Wait a minute (or until tomorrow if the daily limit is hit) and try again.' })
       if (e.status === 400 && /api key/i.test(e.message)) return json(502, { error: 'Google rejected the key. Check GEMINI_API_KEY in Vercel.' })
       if (e.status === 401 || e.status === 403) return json(502, { error: 'Google rejected the key. Check GEMINI_API_KEY in Vercel.' })
       if (e.status === 404) return json(502, { error: `The AI model "${MODEL}" was not found. Set GEMINI_MODEL in Vercel to a current model name.` })
-      return json(502, { error: `The AI service had a problem (${e.status}). Try again.` })
+      return json(502, { error: `The AI service had a problem (code ${e.status}). Try again in a minute.` })
     }
     console.error(e)
     return json(500, { error: 'Something went wrong on the server.' })

@@ -81,7 +81,9 @@ billing attached, so the worst case is hitting the limit, not a bill. Google may
 4. Open the site and click **✦ Ask AI**.
 
 Model: `gemini-3.8-flash`. To switch, add `GEMINI_MODEL` in Vercel (e.g. `gemini-3.5-flash-lite`
-for higher free limits) and redeploy. Your current limits are at aistudio.google.com/rate-limit.
+for higher free limits) and redeploy. If the main model is busy (Google returns 503) or out of
+free quota (429), the server tries it once more, then `gemini-3.5-flash-lite`, then `gemini-3.1-flash-lite`
+(change the list with `GEMINI_FALLBACK_MODELS`). Your current limits are at aistudio.google.com/rate-limit.
 
 ## Local development
 
