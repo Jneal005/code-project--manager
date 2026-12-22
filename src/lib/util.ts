@@ -1,4 +1,4 @@
-import { STAGES, type Db, type Project, type Stage } from './types'
+import { LANES, ROLES, STAGES, type Db, type Lane, type Project, type Role, type Stage } from './types'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 export const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
@@ -17,6 +17,14 @@ export function fmtDate(d: Date | null) {
 }
 export const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
 export const stageLabel = (k: Stage) => STAGES.find(s => s.key === k)?.label ?? 'Idea'
+export const laneLabel = (k?: Lane | null) => LANES.find(s => s.key === k)?.label ?? ''
+export const roleLabel = (k?: Role | null) => ROLES.find(s => s.key === k)?.label ?? ''
+/** "Next · #1 (suggested)" */
+export const laneText = (p: Project) => !p.lane ? '' :
+  laneLabel(p.lane) + (p.lane_position ? ` · #${p.lane_position}` : '') + (p.lane_suggested ? ' (suggested)' : '')
+export const featureList = (p: Project) => (p.key_features ?? '').split('\n').map(s => s.trim()).filter(Boolean)
+/** True once migration 0003 has run (rows carry the lane column). */
+export const hasLanes = (db: Db) => db.projects.some(p => 'lane' in p)
 
 /** Everything on a card comes from real rows: nothing is typed in by hand. */
 export function stats(db: Db, p: Project) {
@@ -26,5 +34,7 @@ export function stats(db: Db, p: Project) {
   let last = toDate(p.updated_at)
   for (const u of db.updates) if (u.project_id === p.id) { const d = toDate(u.date); if (d && (!last || d > last)) last = d }
   const comments = db.comments.filter(c => c.parent_type === 'project' && c.parent_id === p.id).length
-  return { total: ms.length, done, pct: ms.length ? Math.round((done / ms.length) * 100) : 0, open, last, comments }
+  // No milestones: an idea is honestly at 0%. Anything past Idea has unmeasured work, so no number is shown.
+  const measured = ms.length > 0 || p.stage === 'idea'
+  return { total: ms.length, done, pct: ms.length ? Math.round((done / ms.length) * 100) : 0, measured, open, last, comments }
 }

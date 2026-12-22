@@ -1,4 +1,4 @@
--- 0003 (run only when you want the login back).
+-- Lock to owner (run only when you want the login back).
 -- Gives every row to the first user account, then removes open access so
 -- only signed-in owners see their own rows again. Then set REQUIRE_LOGIN = true
 -- in src/lib/config.ts and redeploy.

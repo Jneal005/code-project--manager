@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Actions } from '../App'
-import { STAGES, type Db } from '../lib/types'
+import { LANES, STAGES, type Db } from '../lib/types'
 import { stats } from '../lib/util'
 import { ProjectCard } from './ProjectCard'
 import { StageIcon } from './StageIcon'
@@ -15,12 +15,18 @@ export function Library({ db, loaded, view, act }: { db: Db; loaded: boolean; vi
   const [stage, setStage] = useState<StageTab>('all')
 
   const playlist = pl === 'all' ? null : db.playlists.find(l => l.id === pl) ?? null
-  const pls = [...db.playlists].sort((a, b) => a.created_at.localeCompare(b.created_at))
+  // Lane playlists first, in lane order; then J's own playlists, oldest first.
+  const laneIdx = (name: string) => { const i = LANES.findIndex(l => l.label === name); return i < 0 ? 99 : i }
+  const pls = [...db.playlists].sort((a, b) => laneIdx(a.name) - laneIdx(b.name) || a.created_at.localeCompare(b.created_at))
   let ps = db.projects.filter(p => arch || !p.archived)
   if (playlist) { const ids = new Set(db.playlist_projects.filter(x => x.playlist_id === playlist.id).map(x => x.project_id)); ps = ps.filter(p => ids.has(p.id)) }
   const term = q.trim().toLowerCase()
-  if (term) ps = ps.filter(p => (p.name + ' ' + p.description).toLowerCase().includes(term))
-  ps = ps.map(p => ({ p, t: +(stats(db, p).last ?? 0) })).sort((a, b) => b.t - a.t).map(x => x.p)
+  if (term) ps = ps.filter(p => [p.name, p.description, p.key_features, p.status_note, p.notes].join(' ').toLowerCase().includes(term))
+  if (playlist) {
+    // Inside a playlist, keep its order (lane order for Now, Next, ...).
+    const pos = new Map(db.playlist_projects.filter(x => x.playlist_id === playlist.id).map(x => [x.project_id, Number(x.position)]))
+    ps = [...ps].sort((a, b) => (pos.get(a.id) ?? 0) - (pos.get(b.id) ?? 0) || a.name.localeCompare(b.name))
+  } else ps = ps.map(p => ({ p, t: +(stats(db, p).last ?? 0) })).sort((a, b) => b.t - a.t).map(x => x.p)
   const ideas = db.ideas.filter(i => !i.promoted_project_id).sort((a, b) => b.created_at.localeCompare(a.created_at))
   const counts = Object.fromEntries(STAGES.map(s => [s.key, ps.filter(p => p.stage === s.key).length])) as Record<Stage, number>
   const shown = stage === 'all' ? ps : ps.filter(p => p.stage === stage)

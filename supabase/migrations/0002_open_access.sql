@@ -2,7 +2,7 @@
 -- Anyone with the site link can read and edit. Nothing is deleted or reset:
 -- existing rows keep their user_id, and new rows get user_id = null.
 --
--- To turn the lock back on later, run 0003_lock_to_owner.sql (kept in
+-- To turn the lock back on later, run lock_to_owner.sql (kept in
 -- supabase/later/) after signing in once.
 
 do $$
