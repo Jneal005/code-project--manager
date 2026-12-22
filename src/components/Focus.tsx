@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Actions } from '../App'
 import type { Db, FocusBlock } from '../lib/types'
-import { blockState, clock, dateKey, dayLabel, end, focusedMs, span, start, timeRange, weekStart } from '../lib/focus'
+import { MIN, blockState, clock, dateKey, dayLabel, end, focusedMs, span, start, timeRange, weekStart } from '../lib/focus'
 import { useNow } from '../lib/useNow'
 import { SetupPanel } from './SetupPanel'
 import { FocusForm, type FocusDraft } from './FocusForm'
@@ -110,6 +110,7 @@ export function Block({ b, db, now, date, hideProject, act, onEdit }: { b: Focus
       <div className="fb-what">
         {!hideProject && <a href={'#p/' + b.project_id}>{name}</a>}
         {(b.task || hideProject) && <span>{b.task || 'No task written'}</span>}
+        {s === 'upcoming' && b.alert_minutes && <span className="muted">Alert {span(b.alert_minutes * MIN)} before</span>}
       </div>
       <div className="row">
         {(s === 'done' || s === 'skipped') && <span className="tag">{s === 'done' ? '✓ Done' : 'Skipped'}</span>}

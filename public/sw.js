@@ -10,13 +10,17 @@ self.addEventListener('push', e => {
   try { n = e.data.json() } catch { /* still show something below */ }
   const what = n.project ? n.project + (n.task ? ': ' + n.task : '') : ''
   // Times are written here, on the device, so they are in its own time zone.
-  const [title, body] = n.kind === 'start' ? ['Time to focus', `${what}\n${time(n.starts_at)} – ${time(n.ends_at)}`]
+  // A device that was offline can get the early alert late, so count from now.
+  const mins = Math.round((Date.parse(n.starts_at) - Date.now()) / 60000)
+  if (n.kind === 'soon' && mins < 1) n.kind = 'start'
+  const [title, body] = n.kind === 'soon' ? [`Starts in ${mins === 60 ? '1 hour' : mins === 1 ? '1 minute' : mins + ' minutes'}`, `${what}\n${time(n.starts_at)} – ${time(n.ends_at)}`]
+    : n.kind === 'start' ? ['Time to focus', `${what}\n${time(n.starts_at)} – ${time(n.ends_at)}`]
     : n.kind === 'end' ? ["Time's up. Did you do it?", what]
     : n.kind === 'test' ? ['Notifications work', 'You will get one like this when a focus block starts and when it ends.']
     : ['Focus block', 'Open the Focus page to see it.']
   e.waitUntil(self.registration.showNotification(title, {
     body, icon: '/favicon.svg', tag: 'focus-' + (n.id || n.kind || 'x'), renotify: true,
-    requireInteraction: n.kind === 'start' || n.kind === 'end',
+    requireInteraction: n.kind === 'soon' || n.kind === 'start' || n.kind === 'end',
   }))
 })
 

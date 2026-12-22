@@ -10,7 +10,8 @@ Built with React + TypeScript (Vite) and Supabase (database + sign-in). Hosted o
   the to-dos that are due (or the next few when none are)
 - Project cards: name, one-line description, stage pipeline, progress bar, open problems, last updated
 - Focus: plan blocks of time for a project (date, start, end, feature); a countdown bar runs on every page during a block, and time in finished blocks adds up. Table: `supabase/migrations/0004_focus_blocks.sql`
-- Notifications: a push notification when a focus block starts and when it ends, even with the site closed. Turned on per device on
+- Notifications: a push notification when a focus block starts and when it ends, even with the site closed,
+  plus an optional early alert picked on each block. Turned on per device on
   the Focus page. See "Notifications" below
 - To-do: quick tasks with an optional project and due date. Separate from the roadmap: a to-do never counts toward progress, and
   "Move to roadmap" turns one into a step. Table: `supabase/migrations/0005_todos.sql`
@@ -60,7 +61,7 @@ Never reset data: change the schema with a new migration file that keeps existin
 5. Run `supabase/seed.sql` to add the starting projects.
 6. Open the site's Priority, Focus or To-do page and use **Copy the setup code**, then paste it into the
    SQL Editor and run it. That single paste (built in `src/lib/setupSql.ts`) covers all three pages:
-   migrations 0003 to 0007, J's 24 projects and lane playlists, and the first focus block and to-dos.
+   migrations 0003 to 0008, J's 24 projects and lane playlists, and the first focus block and to-dos.
    It never deletes anything, and it leaves out the 24-project part once lanes are loaded.
 
 **Priority lanes:** each project can sit in one lane (Now, Next, Later, Parked, Dropped). Change it

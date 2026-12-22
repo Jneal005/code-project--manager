@@ -1,4 +1,4 @@
-import { barBlock, blockState, clock, dateKey, dayLabel, focusedMs, overlaps, span, timeKey, toRange, weekStart } from '../src/lib/focus'
+import { barBlock, hasAlerts, blockState, clock, dateKey, dayLabel, focusedMs, overlaps, span, timeKey, toRange, weekStart } from '../src/lib/focus'
 import type { FocusBlock } from '../src/lib/types'
 
 const at = (h: number, m = 0, d = 22) => new Date(2026, 11, d, h, m)
@@ -11,6 +11,9 @@ eq(blockState(b, +at(16, 59)), 'upcoming', 'before start')
 eq(blockState(b, +at(17)), 'live', 'live at the start minute')
 eq(blockState(b, +at(18)), 'ended', 'ended at the end minute')
 eq(blockState({ ...b, status: 'done' }, +at(17, 30)), 'done', 'done wins over the clock')
+
+eq(hasAlerts([b]), false, 'early alerts hidden before the column exists')
+eq(hasAlerts([{ ...b, alert_minutes: null }]), true, 'early alerts shown once it does')
 
 eq(barBlock([b], +at(16, 49)), null, 'nothing 11 minutes before')
 eq(barBlock([b], +at(16, 50))!.state, 'upcoming', 'shows 10 minutes before')
