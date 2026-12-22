@@ -9,7 +9,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "tsx tests/roadmap.test.ts && tsx tests/assistant.test.ts"
+    "test": "tsx tests/roadmap.test.ts && tsx tests/assistant.test.ts && tsx tests/context.test.ts"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",

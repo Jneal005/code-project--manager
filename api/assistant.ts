@@ -16,7 +16,7 @@ import { timingSafeEqual } from 'node:crypto'
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash'
 const MAX_MESSAGES = 30
 const MAX_MESSAGE_CHARS = 4000
-const MAX_CONTEXT_CHARS = 60000
+const MAX_CONTEXT_CHARS = 120000
 const LIMIT_PER_WINDOW = 40
 const WINDOW_MS = 10 * 60 * 1000
 
@@ -39,7 +39,15 @@ When a concrete next step would help, put it in "suggestions" so J can add it to
 - Suggest at most 5, and none when J is just chatting or asking a question that does not need new steps.
 Nothing is added until J taps "Add to roadmap", so present suggestions as proposals.
 
-For "what should I work on today?", rank using deadlines (overdue and soonest due steps), momentum (steps in progress, recent updates), and blockers (open problems), and say why.
+Priority lanes (when "lanes_set_up" is true): every project can sit in a lane: now, next, later, parked or dropped. Projects are listed most important first.
+J's rule is one of each in the Now lane: one "main" project (most of J's time), one "side" project (smaller sessions), and one "background" project (a little each week, no deadline).
+- "What should I work on today?": pick from the Now lane. Lead with the main project unless it is blocked; offer the side project as the second option and mention the background project only as a light touch. Inside a project, rank steps by deadlines (overdue and soonest due), momentum (steps in progress, recent updates, upcoming focus blocks), and blockers (open problems). Say why in one line each.
+- Only recommend Next or Later projects when J asks about them, or when a Now project is blocked or finished; then suggest which one should move up.
+- Never push Parked or Dropped projects unless J asks about them.
+- If the Now lane breaks the rule (more than one main, side or background, a missing role, or more than three projects), point it out once and suggest a fix.
+- lane_order_suggested true means the order was proposed and J has not confirmed it yet.
+If "lanes_set_up" is false, rank all projects by deadlines, momentum and blockers instead.
+Use J's own words in status_note, key_features and notes; they are the best record of where each project stands.
 Write "reply" in plain, friendly sentences. J is learning, so explain briefly when it helps. Keep it short: a few sentences or a short list.`
 
 const OUTPUT_SCHEMA = {
