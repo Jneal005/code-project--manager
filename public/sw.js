@@ -1,0 +1,32 @@
+// Runs in the browser even when the site is closed. It only shows focus block
+// notifications; it does not cache pages, so the site always loads fresh.
+self.addEventListener('install', () => self.skipWaiting())
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()))
+
+const time = iso => new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+
+self.addEventListener('push', e => {
+  let n = {}
+  try { n = e.data.json() } catch { /* still show something below */ }
+  const what = n.project ? n.project + (n.task ? ': ' + n.task : '') : ''
+  // Times are written here, on the device, so they are in its own time zone.
+  const [title, body] = n.kind === 'start' ? ['Time to focus', `${what}\n${time(n.starts_at)} – ${time(n.ends_at)}`]
+    : n.kind === 'end' ? ["Time's up. Did you do it?", what]
+    : n.kind === 'test' ? ['Notifications work', 'You will get one like this when a focus block starts and when it ends.']
+    : ['Focus block', 'Open the Focus page to see it.']
+  e.waitUntil(self.registration.showNotification(title, {
+    body, icon: '/favicon.svg', tag: 'focus-' + (n.id || n.kind || 'x'), renotify: true,
+    requireInteraction: n.kind === 'start' || n.kind === 'end',
+  }))
+})
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close()
+  e.waitUntil((async () => {
+    const url = new URL('/#focus', self.location.origin).href
+    const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))[0]
+    if (!open) return self.clients.openWindow(url)
+    await open.focus()
+    return open.navigate(url).catch(() => {})
+  })())
+})

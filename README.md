@@ -8,6 +8,8 @@ Built with React + TypeScript (Vite) and Supabase (database + sign-in). Hosted o
 
 - Project cards: name, one-line description, stage pipeline, progress bar, open problems, last updated
 - Focus: plan blocks of time for a project (date, start, end, feature); a countdown bar runs on every page during a block, and time in finished blocks adds up. Table: `supabase/migrations/0004_focus_blocks.sql`
+- Notifications: a push notification when a focus block starts and when it ends, even with the site closed. Turned on per device on
+  the Focus page. See "Notifications" below
 - To-do: quick tasks with an optional project and due date. Separate from the roadmap: a to-do never counts toward progress, and
   "Move to roadmap" turns one into a step. Table: `supabase/migrations/0005_todos.sql`
 - Grid view and Board view (grouped by stage)
@@ -36,6 +38,7 @@ Nothing is a manual number.
 | problems | Bugs/blockers with severity, status and solution |
 | focus_blocks | Time set aside for a project: start, end, task, and planned / done / skipped |
 | todos | Quick tasks, optionally linked to a project; `done_at` is set when checked off |
+| push.* (private) | Devices with notifications on, the signing key, and what was already sent |
 | reminders | "Work on X at 5pm" (feature comes later) |
 
 Every row has a `user_id`, and Row Level Security means each signed-in person sees only their own rows.
@@ -55,7 +58,7 @@ Never reset data: change the schema with a new migration file that keeps existin
 5. Run `supabase/seed.sql` to add the starting projects.
 6. Open the site's Priority, Focus or To-do page and use **Copy the setup code**, then paste it into the
    SQL Editor and run it. That single paste (built in `src/lib/setupSql.ts`) covers all three pages:
-   migrations 0003 to 0005, J's 24 projects and lane playlists, and the first focus block and to-dos.
+   migrations 0003 to 0006, J's 24 projects and lane playlists, and the first focus block and to-dos.
    It never deletes anything, and it leaves out the 24-project part once lanes are loaded.
 
 **Priority lanes:** each project can sit in one lane (Now, Next, Later, Parked, Dropped). Change it
@@ -88,6 +91,23 @@ Model: `gemini-3.8-flash`. To switch, add `GEMINI_MODEL` in Vercel (e.g. `gemini
 for higher free limits) and redeploy. If the main model is busy (Google returns 503) or out of
 free quota (429), the server tries it once more, then `gemini-3.5-flash-lite`, then `gemini-3.1-flash-lite`
 (change the list with `GEMINI_FALLBACK_MODELS`). Your current limits are at aistudio.google.com/rate-limit.
+
+## Notifications
+
+How a notification gets to a device, using only free plans and no extra keys to set up:
+
+1. Every minute, a job inside Supabase (`pg_cron`) runs `push.tick()`, which finds focus blocks that just started or ended.
+   (Vercel's free plan runs scheduled jobs only once a day, so the clock lives in the database.)
+2. It calls `api/push.ts` on Vercel, which encrypts and signs the message and hands it to the browser's own push service.
+3. The browser wakes `public/sw.js`, which shows the notification.
+
+The signing key is created by the server during setup and kept in the database's private `push` schema, which the website can't
+read. Everything is in `supabase/migrations/0006_push.sql`. A failed delivery is tried up to 3 times, a minute apart. To see
+recent runs: `select * from cron.job_run_details order by start_time desc limit 5;`. If the site moves to a new address, run
+`update push.config set site_url = 'https://new-address';`. Devices have to be turned on again there.
+
+Limits: the browser must be running, at least in the background (otherwise the notification arrives when it next opens). A free
+Supabase project pauses after about a week without use, and notifications stop until it is resumed.
 
 ## Local development
 

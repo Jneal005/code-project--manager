@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "posttest": "tsx tests/focus.test.ts && tsx tests/todos.test.ts",
+    "posttest": "tsx tests/focus.test.ts && tsx tests/todos.test.ts && tsx tests/push.test.ts",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
@@ -16,12 +16,14 @@
     "@supabase/supabase-js": "^2.120.1",
     "lucide-react": "^1.94.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/web-push": "^3.6.4",
     "@vitejs/plugin-react": "^6.3.1",
     "oxlint": "^1.97.0",
     "tsx": "^4.23.16",

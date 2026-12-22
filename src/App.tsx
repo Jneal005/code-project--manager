@@ -181,7 +181,7 @@ function Signed({ session }: { session: Session | null }) {
       {error && <p className="band err" role="alert">{error} <button type="button" className="ghost" onClick={() => setError('')}>Dismiss</button></p>}
       {projectId ? <ProjectPage db={db} id={projectId} loaded={loaded} act={act} focusReady={focusReady} />
         : route === 'priority' ? <PriorityPage db={db} loaded={loaded} act={act} />
-        : route === 'focus' ? <FocusPage db={db} ready={focusReady} loaded={loaded} act={act} />
+        : route === 'focus' ? <FocusPage db={db} ready={focusReady} todosReady={!missing.includes('todos')} loaded={loaded} act={act} />
         : route === 'todo' ? <TodoPage db={db} ready={!missing.includes('todos')} loaded={loaded} act={act} />
         : <Library db={db} loaded={loaded} view={view} act={act} />}
       <ProjectForm state={form} lanes={hasLanes(db)} onClose={closeForm} onSave={async f => {

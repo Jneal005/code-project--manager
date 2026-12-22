@@ -1,5 +1,6 @@
 {
   "functions": {
-    "api/assistant.ts": { "maxDuration": 60 }
+    "api/assistant.ts": { "maxDuration": 60 },
+    "api/push.ts": { "maxDuration": 20 }
   }
 }
