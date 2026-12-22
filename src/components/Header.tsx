@@ -22,10 +22,7 @@ export function Header({ route = '', projects = [], email, onNew, onPassword }: 
     <header className="hd">
       <div className="hd-in">
         <h1><a href="#" className="hd-brand" onClick={toTop}>
-          {/* Six bars, one per stage from Idea to Public. */}
-          <svg className="hd-mark" viewBox="0 0 34 28" aria-hidden="true">
-            {STAGES.map((s, i) => <rect key={s.key} x={i * 6} y={20 - i * 4} width="4" height={8 + i * 4} rx="2" style={{ animationDelay: i * 60 + 'ms' }} />)}
-          </svg>
+          <DropLogo />
           <span>Code Project<br />Management</span>
         </a></h1>
         {onNew && <nav className="hd-nav" aria-label="Pages">
@@ -46,6 +43,23 @@ export function Header({ route = '', projects = [], email, onNew, onPassword }: 
       </div>
       <StageStrip projects={projects} />
     </header>
+  )
+}
+
+/** A drop falls inside the frame, ripples where it lands, and another follows. Timing is in header.css. */
+function DropLogo() {
+  return (
+    <svg className="hd-mark" viewBox="0 0 44 44" aria-hidden="true">
+      <rect className="dl-air" width="44" height="44" />
+      <rect className="dl-water" y="27" width="44" height="17" />
+      <g transform="translate(22 35)">
+        <ellipse className="dl-ring" rx="19" ry="6.5" />
+        <ellipse className="dl-ring r2" rx="19" ry="6.5" />
+        <ellipse className="dl-ring r3" rx="19" ry="6.5" />
+      </g>
+      <circle className="dl-bead" cx="22" cy="34" r="1.8" />
+      <path className="dl-drop" d="M22 24C24 28 26.5 30 26.5 33A4.5 4.5 0 0 1 17.5 33C17.5 30 20 28 22 24Z" />
+    </svg>
   )
 }
 
