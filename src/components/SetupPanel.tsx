@@ -1,22 +1,25 @@
 import { useState, type ReactNode } from 'react'
 import { baseUrl, supabase } from '../lib/supabase'
+import { setupSql } from '../lib/setupSql'
+import { TABLES } from '../lib/types'
+import type { Actions } from '../App'
 
-/** Shown while a feature's SQL hasn't been run yet, so the rest of the app keeps working without it. */
-export function SetupPanel({ sql, recheck, notYet, children }: { sql: string; recheck: () => Promise<unknown>; notYet: string; children: ReactNode }) {
+/** Shown while the setup SQL hasn't been run yet, so the rest of the app keeps working without it. One run covers every page. */
+export function SetupPanel({ act, children }: { act: Actions; children: ReactNode }) {
   const [msg, setMsg] = useState('')
   const url = (supabase as unknown as { supabaseUrl?: string } | null)?.supabaseUrl ?? ''
   const ref = /^https:\/\/([a-z0-9]+)\.supabase\.co$/.exec(baseUrl(url))?.[1]
   return (
     <div className="panel fsetup">
       <h2>One-time setup</h2>
-      <p>{children}</p>
+      <p>{children} This one setup covers Priority, Focus and To-do together. Nothing is deleted.</p>
       <ol>
-        <li><button type="button" className="pri" onClick={() => navigator.clipboard.writeText(sql).then(() => setMsg('Copied. Now open the SQL editor.'), () => setMsg('Copying was blocked. Open "Show the code" and copy it by hand.'))}>Copy the setup code</button></li>
+        <li><button type="button" className="pri" onClick={() => navigator.clipboard.writeText(setupSql).then(() => setMsg('Copied. Now open the SQL editor.'), () => setMsg('Copying was blocked. Open "Show the code" and copy it by hand.'))}>Copy the setup code</button></li>
         <li><a href={ref ? `https://supabase.com/dashboard/project/${ref}/sql/new` : 'https://supabase.com/dashboard'} target="_blank" rel="noreferrer">Open the Supabase SQL editor</a>, paste, and click Run.</li>
-        <li><button type="button" onClick={async () => { setMsg('Checking…'); await recheck(); setMsg(notYet) }}>Check again</button></li>
+        <li><button type="button" onClick={async () => { setMsg('Checking…'); await act.refresh(TABLES); setMsg('Not there yet. If you just ran it, wait a few seconds and check again.') }}>Check again</button></li>
       </ol>
       {msg && <p role="status">{msg}</p>}
-      <details><summary>Show the code</summary><pre>{sql}</pre></details>
+      <details><summary>Show the code</summary><pre>{setupSql}</pre></details>
     </div>
   )
 }

@@ -124,7 +124,6 @@ function useActions(write: ReturnType<typeof useDb>['write'], setForm: (f: FormS
     extendBlock: (b: FocusBlock, minutes: number) => write(['focus_blocks'], () => sb.from('focus_blocks')
       .update({ ends_at: new Date(Math.max(Date.now(), Date.parse(b.ends_at)) + minutes * 60_000).toISOString() }).eq('id', b.id)),
     deleteBlock: (id: string) => write(['focus_blocks'], () => sb.from('focus_blocks').delete().eq('id', id)),
-    reloadBlocks: () => write(['focus_blocks'], async () => ({ error: null })),
     addTodo: (f: TodoFields) => write(['todos'], () => sb.from('todos').insert(f)),
     updateTodo: (id: string, f: TodoFields) => write(['todos'], () => sb.from('todos').update(f).eq('id', id)),
     /** Finishing a linked to-do counts as work on its project. */
