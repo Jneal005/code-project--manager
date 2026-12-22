@@ -1,4 +1,4 @@
-import { dayLine, homeTodos, nowProjects, todayBlocks } from '../src/lib/home'
+import { dayLine, todayTodos, nowProjects, todayBlocks } from '../src/lib/day'
 import type { FocusBlock, Project, Todo } from '../src/lib/types'
 
 const eq = (a: unknown, b: unknown, m: string) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.error('FAIL', m, a, b); process.exit(1) } console.log('ok', m) }
@@ -27,5 +27,5 @@ const night = dayLine([all[3]], +new Date(2026, 11, 22, 0, 30))
 eq([night.bars[0].left, night.ticks.length], [0, 8], 'a block from last night is cut off at midnight')
 
 const todos = [todo('none', null), todo('soon', '2026-12-24'), todo('today', '2026-12-22'), todo('late', '2026-12-20'), todo('done', '2026-12-20', 'x')]
-eq(ids(homeTodos(todos, '2026-12-22').items), ['late', 'today'], 'only due to-dos, overdue first')
-eq(ids(homeTodos(todos.slice(0, 2), '2026-12-22', 1).items), ['soon'], 'nothing due: the next ones, up to the limit')
+eq(ids(todayTodos(todos, '2026-12-22').items), ['late', 'today'], 'only due to-dos, overdue first')
+eq(ids(todayTodos(todos.slice(0, 2), '2026-12-22', 1).items), ['soon'], 'nothing due: the next ones, up to the limit')

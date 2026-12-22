@@ -2,22 +2,22 @@ import { Play } from 'lucide-react'
 import type { Actions } from '../App'
 import type { Db, FocusBlock, Project } from '../lib/types'
 import { blockState, end, span, start } from '../lib/focus'
-import { dayLine, homeTodos, nowProjects, todayBlocks } from '../lib/home'
+import { dayLine, todayTodos, nowProjects, todayBlocks } from '../lib/day'
 import { nextStep } from '../lib/roadmap'
 import { hasLanes, plural, roleLabel, stageLabel, stats, today } from '../lib/util'
 import { useNow } from '../lib/useNow'
 import { Block, useEditor } from './Focus'
 import { TodoRow } from './Todos'
-import './home.css'
+import './today.css'
 
-/** The page the site opens on: today's focus blocks, the Now projects and the to-dos that are due. */
-export function HomePage({ db, loaded, focusReady, todosReady, act }: { db: Db; loaded: boolean; focusReady: boolean; todosReady: boolean; act: Actions }) {
+/** Today at a glance, linked from Home: focus blocks, the Now projects and the to-dos that are due. */
+export function TodayPage({ db, loaded, focusReady, todosReady, act }: { db: Db; loaded: boolean; focusReady: boolean; todosReady: boolean; act: Actions }) {
   const now = useNow()
   const { setDraft, modal } = useEditor(db, act)
   const blocks = todayBlocks(db.focus_blocks, now)
   const left = blocks.filter(b => ['live', 'upcoming'].includes(blockState(b, now)))
   const leftMs = left.reduce((n, b) => n + end(b) - Math.max(now, start(b)), 0)
-  const todos = homeTodos(db.todos, today())
+  const todos = todayTodos(db.todos, today())
   const projects = nowProjects(db.projects)
 
   return (

@@ -16,7 +16,7 @@ const PAGES = [
 export function Header({ route = '', projects = [], email, onNew, onPassword }: {
   route?: string; projects?: Project[]; email?: string; onNew?: () => void; onPassword?: () => void
 }) {
-  const current = route === 'board' ? 'library' : route
+  const current = route === 'board' ? 'library' : route === 'today' ? '' : route
   // The page changes under a header that never moves, so start the new page from its top.
   const toTop = () => scrollTo(0, 0)
   return (

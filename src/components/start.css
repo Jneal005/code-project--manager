@@ -1,0 +1,21 @@
+/* Home: a greeting and the chat, nothing else. Fills what the header (and a running timer) leave. */
+#root:has(.start){min-height:100dvh;display:flex;flex-direction:column}
+#root:has(.start)>.hd,#root:has(.start)>.fbar{flex:none}
+.start{flex:1;display:flex;flex-direction:column;width:min(760px,100%);margin-inline:auto;padding:24px 16px 0}
+.start.fresh{justify-content:center;gap:24px;padding-bottom:clamp(24px,14vh,140px)}
+.start h2{font-size:clamp(32px,5vw,48px);line-height:1.1;text-align:center;text-wrap:balance}
+.start-log{flex:1;display:flex;flex-direction:column;gap:16px;padding-bottom:20px}
+.start-end{scroll-margin-bottom:190px}
+.start-dock{position:sticky;bottom:0;background:var(--bg);padding-bottom:16px}
+.start-box{display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:18px;background:var(--card);box-shadow:0 6px 24px rgb(18 64 224/.08)}
+.start-box:focus-within{border-color:var(--coi)}
+.start-box textarea{border:0;background:transparent;padding:6px 8px;min-height:56px;max-height:220px;resize:none;field-sizing:content;font-size:17px}
+.start-box textarea:focus-visible{outline:none}
+.start-row{display:flex;gap:8px;align-items:center}
+.start-row select{width:auto;max-width:220px;flex:0 1 auto;min-height:44px;border-color:transparent;background:transparent;color:var(--mut);padding:0 8px}
+.start-row button{flex:none}
+.start-row .pri{margin-left:auto;border-radius:999px}
+.start-tips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.start-tips .ai-chip{min-height:44px;background:transparent;color:var(--mut)}
+.start-today{justify-self:center;align-self:center;color:var(--mut);min-height:44px;align-content:center}
+.start .ai-err{border-radius:10px;margin-bottom:8px}

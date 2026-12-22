@@ -4,7 +4,7 @@ import { clearConnection, configured, fromSetupScreen, supabase } from './lib/su
 import { useDb } from './lib/data'
 import { LANES, type Db, type Idea, type Lane, type Project, type RoadmapItem, type Update } from './lib/types'
 import { hasLanes, laneLabel } from './lib/util'
-import { HomePage } from './components/Home'
+import { TodayPage } from './components/Today'
 import { Library } from './components/Library'
 import { ProjectPage } from './components/ProjectPage'
 import { ProjectForm, type FormState, type ProjectFields } from './components/ProjectForm'
@@ -162,6 +162,9 @@ function useActions(write: ReturnType<typeof useDb>['write'], setForm: (f: FormS
   }), [write, setForm, setPicker, sb])
 }
 
+/** Any other address opens Home. */
+const PAGES = ['library', 'board', 'priority', 'focus', 'todo', 'today']
+
 function Signed({ session }: { session: Session | null }) {
   const { db, loaded, missing, error, setError, write } = useDb(session ? session.user.id : 'open')
   const [form, setForm] = useState<FormState>(null)
@@ -171,6 +174,7 @@ function Signed({ session }: { session: Session | null }) {
   const route = useRoute()
   const closeForm = useCallback(() => setForm(null), [])
   const projectId = route.startsWith('p/') ? route.slice(2) : null
+  const home = !projectId && !PAGES.includes(route)
   const focusReady = !missing.includes('focus_blocks')
 
   return (
@@ -183,14 +187,16 @@ function Signed({ session }: { session: Session | null }) {
         : route === 'focus' ? <FocusPage db={db} ready={focusReady} todosReady={!missing.includes('todos')} loaded={loaded} act={act} />
         : route === 'todo' ? <TodoPage db={db} ready={!missing.includes('todos')} loaded={loaded} act={act} />
         : route === 'library' || route === 'board' ? <Library db={db} loaded={loaded} view={route === 'board' ? 'board' : 'grid'} act={act} />
-        : <HomePage db={db} loaded={loaded} focusReady={focusReady} todosReady={!missing.includes('todos')} act={act} />}
+        : route === 'today' ? <TodayPage db={db} loaded={loaded} focusReady={focusReady} todosReady={!missing.includes('todos')} act={act} />
+        : null}
       <ProjectForm state={form} lanes={hasLanes(db)} onClose={closeForm} onSave={async f => {
         const ok = await act.saveProject(f, form, db)
         if (ok) await act.refresh(['playlists', 'playlist_projects'])
         return ok
       }} />
       <PlaylistPicker db={db} projectId={picker} act={act} onClose={() => setPicker(null)} />
-      {loaded && <Assistant db={db} projectId={projectId} act={act} />}
+      {/* One chat for the whole site: the page itself on Home, a floating panel elsewhere. */}
+      {(loaded || home) && <Assistant db={db} loaded={loaded} home={home} projectId={projectId} act={act} />}
       <Modal open={pwOpen} onClose={() => setPwOpen(false)} title="Set password">
         {pwOpen && <SetPassword onDone={() => setPwOpen(false)} />}
       </Modal>
