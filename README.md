@@ -69,17 +69,16 @@ Real multi-user accounts are on the Later list.
 
 The assistant runs in a Vercel server function (`api/assistant.ts`) and uses Google's Gemini API
 free tier. The key lives only there, as a Vercel environment variable, so it never reaches the
-browser or this public repo. Because the site has no login, the assistant also asks for a passcode
-so strangers can't use up your free daily allowance. The free tier has no billing attached, so the
-worst case is hitting the limit, not a bill. Google may use free-tier prompts to improve its products.
+browser or this public repo. There is no passcode, so anyone with the site link can use the chat.
+The server allows at most 40 messages per 10 minutes and 300 per day, and the free tier has no
+billing attached, so the worst case is hitting the limit, not a bill. Google may use free-tier prompts to improve its products.
 
 1. Get a free key at aistudio.google.com: sign in with a Google account, click **Get API key >
    Create API key**, and copy it. Don't add billing.
 2. In Vercel: **Project > Settings > Environment Variables**, add
    - `GEMINI_API_KEY` = the key (mark it Sensitive)
-   - `ASSISTANT_PASSCODE` = any passcode you make up (mark it Sensitive)
-3. **Deployments > ⋯ on the latest > Redeploy** so the function picks them up.
-4. Open the site, click **✦ Ask AI**, and enter the passcode once per browser.
+3. **Deployments > ⋯ on the latest > Redeploy** so the function picks it up.
+4. Open the site and click **✦ Ask AI**.
 
 Model: `gemini-3.8-flash`. To switch, add `GEMINI_MODEL` in Vercel (e.g. `gemini-3.5-flash-lite`
 for higher free limits) and redeploy. Your current limits are at aistudio.google.com/rate-limit.

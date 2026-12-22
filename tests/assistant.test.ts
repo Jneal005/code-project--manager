@@ -1,20 +1,18 @@
 import type { GoogleGenAI } from '@google/genai'
-import { HttpError, POST, ask, cleanSuggestions, parseRequest } from '../api/assistant'
+import { HttpError, POST, ask, cleanSuggestions, parseRequest, rateLimited } from '../api/assistant'
 
 const eq = (a: unknown, b: unknown, m: string) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.error('FAIL', m, a, b); process.exit(1) } console.log('ok', m) }
 const status = (f: () => unknown) => { try { f(); return 200 } catch (e) { return e instanceof HttpError ? e.status : -1 } }
-const env = { passcode: 'open-sesame', apiKey: 'sk-test' }
+const env = { apiKey: 'sk-test' }
 const msg = [{ role: 'user', content: 'hi' }]
 
-eq(status(() => parseRequest({ passcode: 'open-sesame', messages: msg }, { passcode: 'x' })), 503, 'missing key is a setup error')
-eq(status(() => parseRequest({ passcode: 'open-sesame', messages: msg }, { apiKey: 'k' })), 503, 'missing passcode is a setup error')
-eq(status(() => parseRequest({ passcode: 'wrong', messages: msg }, env)), 401, 'wrong passcode refused')
-eq(status(() => parseRequest({ messages: msg }, env)), 401, 'no passcode refused')
-eq(status(() => parseRequest({ passcode: 'open-sesame', messages: [] }, env)), 400, 'empty chat refused')
-eq(status(() => parseRequest({ passcode: 'open-sesame', messages: [{ role: 'system', content: 'x' }] }, env)), 400, 'only user/assistant roles')
-eq(status(() => parseRequest({ passcode: 'open-sesame', messages: [...msg, { role: 'assistant', content: 'yo' }] }, env)), 400, 'last turn must be the user')
-eq(status(() => parseRequest({ passcode: 'open-sesame', messages: msg, context: 'x'.repeat(130000) }, env)), 413, 'oversized data refused')
-eq(parseRequest({ passcode: 'open-sesame', messages: [{ role: 'user', content: 'y'.repeat(9000) }] }, env).messages[0].content.length, 4000, 'long message trimmed')
+eq(status(() => parseRequest({ messages: msg }, {})), 503, 'missing key is a setup error')
+eq(status(() => parseRequest({ messages: msg }, env)), 200, 'no passcode needed')
+eq(status(() => parseRequest({ messages: [] }, env)), 400, 'empty chat refused')
+eq(status(() => parseRequest({ messages: [{ role: 'system', content: 'x' }] }, env)), 400, 'only user/assistant roles')
+eq(status(() => parseRequest({ messages: [...msg, { role: 'assistant', content: 'yo' }] }, env)), 400, 'last turn must be the user')
+eq(status(() => parseRequest({ messages: msg, context: 'x'.repeat(130000) }, env)), 413, 'oversized data refused')
+eq(parseRequest({ messages: [{ role: 'user', content: 'y'.repeat(9000) }] }, env).messages[0].content.length, 4000, 'long message trimmed')
 
 const ids = new Set(['p1'])
 eq(cleanSuggestions([
@@ -41,6 +39,13 @@ eq((await ask(bad, [{ role: 'user', content: 'x' }], '')).suggestions, [], 'garb
 
 // Whole handler, with no key configured: a clear setup message, never a crash.
 delete process.env.GEMINI_API_KEY
-const res = await POST(new Request('http://x/api/assistant', { method: 'POST', body: JSON.stringify({ passcode: 'a', messages: msg }) }))
+const res = await POST(new Request('http://x/api/assistant', { method: 'POST', body: JSON.stringify({ messages: msg }) }))
 eq(res.status, 503, 'handler reports missing setup')
 eq(((await res.json()) as { error: string }).error.includes('GEMINI_API_KEY'), true, 'setup message names the variable')
+
+// Request limits: 40 per 10 minutes.
+const t0 = Date.parse('2026-12-22T12:00:00Z')
+let blocked = 0
+for (let i = 0; i < 45; i++) if (rateLimited(t0 + i)) blocked++
+eq(blocked, 5, '41st message in 10 minutes is refused')
+eq(rateLimited(t0 + 11 * 60 * 1000), false, 'allowed again after the window')
