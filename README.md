@@ -12,6 +12,8 @@ Built with React + TypeScript (Vite) and Supabase (database + sign-in). Hosted o
 - Likes, comments, playlists
 - Idea inbox: capture one-line ideas and promote them to projects
 - Project page: details, "where I left off" note, dated updates (version history), comments
+- Ask AI: a chat button on every page. The AI (Google Gemini, free tier) reads your project data, answers questions like
+  "what should I work on today?", and suggests next steps you can add to a project's roadmap with one tap
 - Roadmap: steps and milestones with status, priority, due dates and ordering; a "Next up" pick; a milestone timeline. Progress bars come from completed milestones
 
 Progress comes only from completed roadmap milestones, and open problems from the problems table.
@@ -52,6 +54,25 @@ create your user in Supabase (**Authentication > Users > Add user**, tick Auto C
 `supabase/later/0003_lock_to_owner.sql`, set `REQUIRE_LOGIN = true` in `src/lib/config.ts`, and push.
 Real multi-user accounts are on the Later list.
 
+## AI assistant setup (free)
+
+The assistant runs in a Vercel server function (`api/assistant.ts`) and uses Google's Gemini API
+free tier. The key lives only there, as a Vercel environment variable, so it never reaches the
+browser or this public repo. Because the site has no login, the assistant also asks for a passcode
+so strangers can't use up your free daily allowance. The free tier has no billing attached, so the
+worst case is hitting the limit, not a bill. Google may use free-tier prompts to improve its products.
+
+1. Get a free key at aistudio.google.com: sign in with a Google account, click **Get API key >
+   Create API key**, and copy it. Don't add billing.
+2. In Vercel: **Project > Settings > Environment Variables**, add
+   - `GEMINI_API_KEY` = the key (mark it Sensitive)
+   - `ASSISTANT_PASSCODE` = any passcode you make up (mark it Sensitive)
+3. **Deployments > ⋯ on the latest > Redeploy** so the function picks them up.
+4. Open the site, click **✦ Ask AI**, and enter the passcode once per browser.
+
+Model: `gemini-3.8-flash`. To switch, add `GEMINI_MODEL` in Vercel (e.g. `gemini-3.5-flash-lite`
+for higher free limits) and redeploy. Your current limits are at aistudio.google.com/rate-limit.
+
 ## Local development
 
 ```bash
@@ -60,6 +81,9 @@ npm install
 npm run dev
 ```
 
+`npm run dev` serves the app only. To try the assistant locally, use `npx vercel dev` with the two
+variables above in `.env.local`. Tests: `npm test`.
+
 ## Coming next
 
-AI roadmap, Problems & Solutions center, Reminders, pop-up AI assistant.
+AI roadmap, Problems & Solutions center, Reminders.
