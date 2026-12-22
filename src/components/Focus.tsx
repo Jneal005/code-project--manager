@@ -6,6 +6,7 @@ import { useNow } from '../lib/useNow'
 import { SetupPanel } from './SetupPanel'
 import { FocusForm, type FocusDraft } from './FocusForm'
 import { Modal } from './Modal'
+import { Notify } from './Notify'
 import './focus.css'
 
 type Props = { db: Db; ready: boolean; act: Actions }
@@ -22,7 +23,7 @@ function useEditor(db: Db, act: Actions) {
 }
 
 /** The Focus page: plan blocks, see each day, and check in on finished ones. */
-export function FocusPage({ db, ready, loaded, act }: Props & { loaded: boolean }) {
+export function FocusPage({ db, ready, todosReady, loaded, act }: Props & { todosReady: boolean; loaded: boolean }) {
   const now = useNow()
   const { setDraft, modal } = useEditor(db, act)
   const today = new Date(now), todayKey = dateKey(today)
@@ -53,6 +54,7 @@ export function FocusPage({ db, ready, loaded, act }: Props & { loaded: boolean 
         {!loaded ? <p className="muted">Loading…</p> : !ready ? <SetupPanel db={db} act={act}>
           Focus blocks need a new table in your database.
         </SetupPanel> : <>
+          <Notify db={db} act={act} todosReady={todosReady} />
           <div className="figs">
             <div className="fig"><b>{span(planned)}</b><span>Planned today</span></div>
             <div className="fig"><b>{span(focusedMs(blocks, weekStart(today)))}</b><span>Done this week</span></div>
@@ -65,7 +67,7 @@ export function FocusPage({ db, ready, loaded, act }: Props & { loaded: boolean 
             </section>
           })}
           {past.length > 0 && <details className="fday"><summary>Earlier ({past.length})</summary>{list(past, true)}</details>}
-          <p className="note">The timer starts by itself at the start time. It chimes only while this site is open in a tab.</p>
+          <p className="note">The timer starts by itself at the start time. It also chimes while this site is open in a tab.</p>
         </>}
         {modal}
       </div>

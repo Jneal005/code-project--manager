@@ -16,3 +16,12 @@ begin
     execute format('revoke insert, update, delete on public.%I from anon', t);
   end loop;
 end $$;
+
+-- Push notifications: only signed-in owners may add or remove a device.
+do $$
+begin
+  if to_regprocedure('public.push_status(text)') is not null then
+    revoke execute on function public.push_status(text), public.push_on(text, text, text),
+      public.push_off(text), public.push_test(text) from anon;
+  end if;
+end $$;
