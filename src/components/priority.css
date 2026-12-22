@@ -1,0 +1,20 @@
+.prhead{display:grid;gap:4px;margin-bottom:20px}
+.prhead h2{font-size:clamp(32px,5vw,48px);line-height:1.05}
+.plane{display:grid;gap:8px;margin:0 0 28px}
+.plane-h{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.plane-h h3{font-size:24px}
+.plane-n{font-size:15px;color:var(--mut);font-weight:400}
+.plane-hint{font-size:14px;margin-top:-4px}
+.plane-now .prows{border-color:var(--co)}
+.prows{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
+.prow{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;border-top:1px solid var(--line)}
+.prow:first-child{border-top:0}
+.prow-n{font-size:22px;font-weight:700;color:var(--coi);text-align:center}
+.prow-main{display:grid;gap:4px;min-width:0}
+.prow-name{font-weight:600;font-size:17px;color:var(--ink)}
+.prow .desc{font-size:14px}
+.prow-acts{display:flex;gap:4px;align-items:center}
+.prow-acts .icon{padding:0;width:44px;display:inline-grid;place-items:center}
+.prow-acts .icon:disabled{opacity:.3;cursor:default}
+.prow-acts select{min-height:44px}
+@media (max-width:640px){.prow{grid-template-columns:28px minmax(0,1fr)}.prow-acts{grid-column:2}}
