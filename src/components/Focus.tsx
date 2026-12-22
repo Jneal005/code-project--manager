@@ -7,6 +7,7 @@ import { SetupPanel } from './SetupPanel'
 import { FocusForm, type FocusDraft } from './FocusForm'
 import { Modal } from './Modal'
 import { Notify } from './Notify'
+import { Telegram } from './Telegram'
 import './focus.css'
 
 type Props = { db: Db; ready: boolean; act: Actions }
@@ -54,6 +55,7 @@ export function FocusPage({ db, ready, todosReady, loaded, act }: Props & { todo
           Focus blocks need a new table in your database.
         </SetupPanel> : <>
           <Notify db={db} act={act} todosReady={todosReady} />
+          <Telegram />
           <div className="figs">
             <div className="fig"><b>{span(planned)}</b><span>Planned today</span></div>
             <div className="fig"><b>{span(focusedMs(blocks, weekStart(today)))}</b><span>Done this week</span></div>

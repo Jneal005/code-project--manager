@@ -24,4 +24,7 @@ begin
     revoke execute on function public.push_status(text), public.push_on(text, text, text),
       public.push_off(text), public.push_test(text) from anon;
   end if;
+  if to_regprocedure('public.telegram_status()') is not null then
+    revoke execute on function public.telegram_status(), public.telegram_test() from anon;
+  end if;
 end $$;

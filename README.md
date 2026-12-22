@@ -58,7 +58,7 @@ Never reset data: change the schema with a new migration file that keeps existin
 5. Run `supabase/seed.sql` to add the starting projects.
 6. Open the site's Priority, Focus or To-do page and use **Copy the setup code**, then paste it into the
    SQL Editor and run it. That single paste (built in `src/lib/setupSql.ts`) covers all three pages:
-   migrations 0003 to 0006, J's 24 projects and lane playlists, and the first focus block and to-dos.
+   migrations 0003 to 0007, J's 24 projects and lane playlists, and the first focus block and to-dos.
    It never deletes anything, and it leaves out the 24-project part once lanes are loaded.
 
 **Priority lanes:** each project can sit in one lane (Now, Next, Later, Parked, Dropped). Change it
@@ -104,9 +104,14 @@ How a notification gets to a device, using only free plans and no extra keys to 
 The signing key is created by the server during setup and kept in the database's private `push` schema, which the website can't
 read. Everything is in `supabase/migrations/0006_push.sql`. A failed delivery is tried up to 3 times, a minute apart. To see
 recent runs: `select * from cron.job_run_details order by start_time desc limit 5;`. If the site moves to a new address, run
-`update push.config set site_url = 'https://new-address';`. Devices have to be turned on again there.
+`update push.config set site_url = 'https://new-address' where id;`. Devices have to be turned on again there.
 
-Limits: the browser must be running, at least in the background (otherwise the notification arrives when it next opens). A free
+**Telegram:** the same job also sends each alert to a Telegram chat, straight from the database (`0007_telegram.sql`). The Focus
+page walks through connecting a bot. The bot token is entered only in the Supabase SQL editor and, like the chat id, stays in the
+private `push` schema. `select push.telegram_off();` disconnects it. Message times are in US Eastern; change that with
+`update push.telegram set time_zone = 'America/Chicago' where id;`.
+
+Limits of browser notifications: the browser must be running, at least in the background (otherwise the notification arrives when it next opens). A free
 Supabase project pauses after about a week without use, and notifications stop until it is resumed.
 
 ## Local development

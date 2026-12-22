@@ -66,14 +66,15 @@ begin
   if r.status_code = 200 then
     begin k := r.content::jsonb; exception when others then k := null; end;
     if k->>'publicKey' is not null and k->>'privateKey' is not null then
-      update push.config set public_key = k->>'publicKey', private_key = k->>'privateKey', key_request = null;
+      update push.config set public_key = k->>'publicKey', private_key = k->>'privateKey', key_request = null
+        where id; -- Supabase refuses an update without a where
       delete from net._http_response where id = c.key_request; -- don't leave a copy of the key behind
       return k->>'publicKey';
     end if;
   end if;
   if c.key_requested_at is null or c.key_requested_at < now() - interval '30 seconds' then
     update push.config set key_requested_at = now(), key_request = net.http_post(
-      url := c.site_url || '/api/push', body := '{"action":"keys"}'::jsonb, timeout_milliseconds := 20000);
+      url := c.site_url || '/api/push', body := '{"action":"keys"}'::jsonb, timeout_milliseconds := 20000) where id;
   end if;
   return null;
 end $$;
