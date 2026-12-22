@@ -12,7 +12,8 @@ import { Login, SetPassword, Setup } from './components/Login'
 import { Modal } from './components/Modal'
 import { Assistant } from './components/Assistant'
 import { ThemeToggle } from './components/ThemeToggle'
-import { Timer } from 'lucide-react'
+import { ListOrdered, Timer } from 'lucide-react'
+import { PriorityPage } from './components/Priority'
 import type { FocusBlock } from './lib/types'
 import type { FocusFields } from './components/FocusForm'
 import { FocusPage } from './components/Focus'
@@ -77,6 +78,22 @@ function useActions(write: ReturnType<typeof useDb>['write'], setForm: (f: FormS
       }
       if (moved && id) await syncLanePlaylist(id, old?.lane ?? null, lane, (f.lane_position as number | null) ?? 0, db)
       return true
+    },
+    /** Priority page: move a project to the end of another lane (or out of all lanes). */
+    moveLane: async (p: Project, lane: Lane | null, db: Db) => {
+      const lane_position = lane ? Math.max(0, ...db.projects.filter(x => x.lane === lane && x.id !== p.id).map(x => x.lane_position ?? 0)) + 1 : null
+      const ok = await write([], () => sb.from('projects').update({ lane, lane_position, lane_suggested: false, updated_at: now() }).eq('id', p.id))
+      if (ok) await syncLanePlaylist(p.id, p.lane ?? null, lane, lane_position ?? 0, db)
+      return write(['projects', 'playlists', 'playlist_projects'], async () => ({ error: null }))
+    },
+    /** Priority page: save a lane's new order. J set it, so the whole lane stops being "suggested". */
+    reorderLane: async (lane: Lane, ids: string[], db: Db) => {
+      const pl = db.playlists.find(x => x.name === laneLabel(lane))
+      for (const [i, id] of ids.entries()) {
+        if (!await write([], () => sb.from('projects').update({ lane_position: i + 1, lane_suggested: false }).eq('id', id))) break
+        if (pl) await sb.from('playlist_projects').update({ position: i + 1 }).eq('playlist_id', pl.id).eq('project_id', id)
+      }
+      return write(['projects', 'playlist_projects'], async () => ({ error: null }))
     },
     addIdea: (text: string) => write(['ideas'], () => sb.from('ideas').insert({ text })),
     deleteIdea: (id: string) => write(['ideas'], () => sb.from('ideas').delete().eq('id', id)),
@@ -148,6 +165,7 @@ function Signed({ session }: { session: Session | null }) {
       <FocusBar db={db} act={act} />
       {error && <p className="band err" role="alert">{error} <button type="button" className="ghost" onClick={() => setError('')}>Dismiss</button></p>}
       {projectId ? <ProjectPage db={db} id={projectId} loaded={loaded} act={act} focusReady={focusReady} />
+        : route === 'priority' ? <PriorityPage db={db} loaded={loaded} act={act} />
         : route === 'focus' ? <FocusPage db={db} ready={focusReady} loaded={loaded} act={act} />
         : <Library db={db} loaded={loaded} view={view} act={act} />}
       <ProjectForm state={form} lanes={hasLanes(db)} onClose={closeForm} onSave={async f => {
@@ -174,6 +192,7 @@ function Header({ email, onNew, onPassword }: { email?: string; onNew?: () => vo
         </div>
         <div className="ctl">
           <ThemeToggle />
+          {onNew && <button type="button" className="ghost light theme" onClick={() => { location.hash = 'priority' }}><ListOrdered size={20} aria-hidden="true" /><span>Priority</span></button>}
           {onNew && <button type="button" className="ghost light theme" onClick={() => { location.hash = 'focus' }}><Timer size={20} aria-hidden="true" /><span>Focus</span></button>}
           {onNew && <button type="button" className="pri" onClick={onNew}>+ New project</button>}
           {onPassword && <>
