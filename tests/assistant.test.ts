@@ -50,15 +50,16 @@ for (let i = 0; i < 45; i++) if (rateLimited(t0 + i)) blocked++
 eq(blocked, 5, '41st message in 10 minutes is refused')
 eq(rateLimited(t0 + 11 * 60 * 1000), false, 'allowed again after the window')
 
-// Busy model: retry once, then the lighter models. Wrong key: stop at once.
+// Busy model: one quick retry, then the lighter models. Wrong key: stop at once.
 const { ApiError } = await import('@google/genai')
 const err = (status: number) => new ApiError({ status, message: 'x' })
-const opts = { models: ['main', 'main', 'lite', 'lite2'], waitMs: 1, budgetMs: 50000 }
+const opts = { models: ['main', 'lite', 'lite2'], attemptMs: 20000, budgetMs: 50000, waitMs: 1 }
 const tried: string[] = []
-eq(await withFallback(async m => { tried.push(m); if (m !== 'lite') throw err(503); return 'ok' }, opts), 'ok', 'falls back to the lighter model')
-eq(tried, ['main', 'main', 'lite'], 'retried the main model once first')
+const r1 = await withFallback(async m => { tried.push(m); if (m !== 'lite') throw err(503); return 'ok' }, opts)
+eq([r1.value, r1.model], ['ok', 'lite'], 'falls back to the lighter model')
+eq(tried, ['main', 'main', 'lite'], 'a fast "busy" gets one quick retry first')
 const tried2: string[] = []
-eq(await withFallback(async m => { tried2.push(m); if (tried2.length === 1) throw err(503); return m }, opts), 'main', 'a second try on the main model can succeed')
+eq((await withFallback(async m => { tried2.push(m); if (tried2.length === 1) throw err(503); return m }, opts)).value, 'main', 'a second try on the main model can succeed')
 let busy: unknown
 try { await withFallback(async () => { throw err(503) }, opts) } catch (e) { busy = e }
 eq(busy instanceof AllModelsBusy && busy.status, 503, 'all busy gives a plain busy error')
@@ -70,7 +71,16 @@ let keyErr: unknown
 try { await withFallback(async m => { tried3.push(m); throw err(403) }, opts) } catch (e) { keyErr = e }
 eq([tried3.length, (keyErr as { status: number }).status], [1, 403], 'a bad key is not retried')
 const tried4: string[] = []
-eq(await withFallback(async m => { tried4.push(m); if (m === 'main') throw err(503); if (m === 'lite') throw err(404); return m }, opts), 'lite2', 'a missing fallback model is skipped')
-const slow = Date.now()
-try { await withFallback(async () => { await new Promise(r => setTimeout(r, 30)); throw err(503) }, { models: ['a', 'b', 'c', 'd', 'e'], waitMs: 1, budgetMs: 12550 }) } catch { /* expected */ }
-eq(Date.now() - slow < 1000, true, 'stops trying when the time budget runs out')
+eq((await withFallback(async m => { tried4.push(m); if (m === 'main') throw err(503); if (m === 'lite') throw err(404); return m }, opts)).value, 'lite2', 'a missing fallback model is skipped')
+
+// A model that hangs: no retry of the same model, and every wait fits inside the budget.
+const timeouts: number[] = []
+const tried5: string[] = []
+const hang = async (m: string, ms: number) => { tried5.push(m); timeouts.push(ms); if (m !== 'lite2') { await new Promise(r => setTimeout(r, Math.min(ms, 40))); throw Object.assign(new Error('t'), { name: 'TimeoutError' }) } return m }
+const r5 = await withFallback(hang, { models: ['main', 'lite', 'lite2'], attemptMs: 40, budgetMs: 3200, waitMs: 1 })
+eq([r5.value, tried5], ['lite2', ['main', 'lite', 'lite2']], 'a timed-out model is not retried')
+eq(r5.attempts.map(a => a.status), [504, 504, 200], 'attempts are recorded')
+let late: unknown
+const t1 = Date.now()
+try { await withFallback(async (_m, ms) => { await new Promise(r => setTimeout(r, ms)); throw Object.assign(new Error('t'), { name: 'TimeoutError' }) }, { models: ['a', 'b', 'c'], attemptMs: 5000, budgetMs: 3300, waitMs: 1 }) } catch (e) { late = e }
+eq([(late as AllModelsBusy).status, Date.now() - t1 < 3400], [504, true], 'never runs past the time budget')

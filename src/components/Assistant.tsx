@@ -16,12 +16,19 @@ export function Assistant({ db, projectId, act }: { db: Db; projectId: string | 
   const [turns, setTurns] = useState<Turn[]>([])
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
+  const [slow, setSlow] = useState(false)
   const [err, setErr] = useState('')
   const end = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
 
   // Follow the page J is on: opening a project points the chat at it.
   useEffect(() => { setFocus(projectId ?? '') }, [projectId])
+  // After a while, say the wait is normal so the panel never looks frozen.
+  useEffect(() => {
+    if (!busy) return
+    const t = setTimeout(() => setSlow(true), 10000)
+    return () => { clearTimeout(t); setSlow(false) }
+  }, [busy])
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [turns, busy, open])
   useEffect(() => { if (open) input.current?.focus() }, [open])
   useEffect(() => {
@@ -96,7 +103,7 @@ export function Assistant({ db, projectId, act }: { db: Db; projectId: string | 
               ))}
             </div>
           ))}
-          {busy && <div className="ai-msg assistant"><div className="ai-bubble muted">Thinking…</div></div>}
+          {busy && <div className="ai-msg assistant"><div className="ai-bubble muted">{slow ? "Still thinking. The free AI can take up to a minute when it's busy…" : "Thinking…"}</div></div>}
           <div ref={end} />
         </div>
         {err && <p className="ai-err" role="alert">{err}</p>}

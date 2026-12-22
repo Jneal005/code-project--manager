@@ -19,7 +19,7 @@ const MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash'
 const FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS || 'gemini-3.5-flash-lite,gemini-3.1-flash-lite').split(',').map(s => s.trim()).filter(Boolean)
 // Busy or temporary errors worth another try (Gemini's troubleshooting guide: retry 429, 408 and 5xx).
 const RETRYABLE = new Set([408, 429, 500, 502, 503, 504])
-const ATTEMPT_TIMEOUT_MS = 25000
+const ATTEMPT_TIMEOUT_MS = 20000
 const TOTAL_BUDGET_MS = 50000 // stays inside the function's 60 second limit (vercel.json)
 const MAX_MESSAGES = 30
 const MAX_MESSAGE_CHARS = 4000
@@ -30,7 +30,7 @@ const LIMIT_PER_DAY = 300
 
 export interface ChatMessage { role: 'user' | 'assistant'; content: string }
 export interface Suggestion { project_id: string; title: string; is_milestone: boolean; priority: number; due_date: string | null; why: string }
-export interface AssistantReply { reply: string; suggestions: Suggestion[] }
+export interface AssistantReply { reply: string; suggestions: Suggestion[]; debug?: { model: string; attempts: Attempt[] } }
 
 const SYSTEM = `You are the assistant inside J's "Code Project Management" app, a hub for J's software projects.
 You talk with J about their projects: where each one stands, what to build next, how best to approach it, and what is blocking it.
@@ -148,26 +148,43 @@ export class AllModelsBusy extends Error {
   constructor(status: number) { super('all models busy'); this.status = status }
 }
 
+export interface Attempt { model: string; status: number; ms: number }
+
 /**
- * Runs a call on the main model, once more after a short wait if it was busy,
- * then on each fallback model. Errors that a retry can't fix (bad key, bad
- * request) are thrown straight away.
+ * Runs a call on the main model, then on each fallback model, inside one time
+ * budget so the function always answers before Vercel's limit. A model that
+ * fails fast with "busy" (503/500) gets one quick retry; a model that timed
+ * out does not, because a second wait would use up the budget. Errors that a
+ * retry can't fix (bad key, bad request) are thrown straight away.
  */
-export async function withFallback<T>(call: (model: string) => Promise<T>, opts = { models: [MODEL, MODEL, ...FALLBACK_MODELS], waitMs: 1500, budgetMs: TOTAL_BUDGET_MS }): Promise<T> {
+export async function withFallback<T>(call: (model: string, timeoutMs: number) => Promise<T>,
+  opts = { models: [MODEL, ...FALLBACK_MODELS], attemptMs: ATTEMPT_TIMEOUT_MS, budgetMs: TOTAL_BUDGET_MS, waitMs: 1000 }) {
   const start = Date.now()
+  const attempts: Attempt[] = []
   let last = 0
+  const left = () => opts.budgetMs - (Date.now() - start)
   for (let i = 0; i < opts.models.length; i++) {
-    if (i > 0 && Date.now() - start > opts.budgetMs - ATTEMPT_TIMEOUT_MS / 2) break
-    // Only wait before re-trying the same model; switching models needs no wait.
-    if (i > 0 && opts.models[i] === opts.models[i - 1]) await sleep(opts.waitMs)
-    try { return await call(opts.models[i]) } catch (e) {
-      const st = statusOf(e)
-      if (!RETRYABLE.has(st) && !(st === 404 && i > 0)) throw e
-      console.warn(`Gemini ${opts.models[i]} failed with ${st}; trying the next option`)
-      last = st === 404 ? last : st
+    const model = opts.models[i]
+    for (let retry = 0; retry < 2; retry++) {
+      if (left() < 3000) throw Object.assign(new AllModelsBusy(last || 504), { attempts })
+      const t0 = Date.now()
+      try {
+        const value = await call(model, Math.min(opts.attemptMs, left()))
+        attempts.push({ model, status: 200, ms: Date.now() - t0 })
+        return { value, model, attempts }
+      } catch (e) {
+        const st = statusOf(e), ms = Date.now() - t0
+        attempts.push({ model, status: st, ms })
+        if (!RETRYABLE.has(st) && !(st === 404 && i > 0)) throw e
+        console.warn(`Gemini ${model} failed with ${st} after ${ms} ms; trying the next option`)
+        if (st !== 404) last = st
+        const quickBusy = (st === 503 || st === 500) && ms < 4000
+        if (retry === 0 && quickBusy) { await sleep(opts.waitMs); continue }
+        break
+      }
     }
   }
-  throw new AllModelsBusy(last || 503)
+  throw Object.assign(new AllModelsBusy(last || 503), { attempts })
 }
 
 export async function ask(ai: GoogleGenAI, messages: ChatMessage[], context: string): Promise<AssistantReply> {
@@ -182,13 +199,16 @@ export async function ask(ai: GoogleGenAI, messages: ChatMessage[], context: str
     contents: turns.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
     config: { systemInstruction: SYSTEM, responseMimeType: 'application/json', responseJsonSchema: OUTPUT_SCHEMA, maxOutputTokens: 8192 },
   }
-  const res = await withFallback(model => ai.models.generateContent({ model, ...request, config: { ...request.config, abortSignal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS) } }))
+  const { value: res, model, attempts } = await withFallback((model, timeoutMs) =>
+    ai.models.generateContent({ model, ...request, config: { ...request.config, abortSignal: AbortSignal.timeout(timeoutMs) } }))
+  console.log('Gemini answered', JSON.stringify(attempts))
+  const debug = { model, attempts }
   const text = res.text ?? ''
   let parsed: { reply?: unknown; suggestions?: unknown }
   try { parsed = JSON.parse(text) } catch {
-    return { reply: text ? 'My answer came back garbled. Try asking again.' : "Sorry, I couldn't answer that one. Try asking another way.", suggestions: [] }
+    return { reply: text ? 'My answer came back garbled. Try asking again.' : "Sorry, I couldn't answer that one. Try asking another way.", suggestions: [], debug }
   }
-  return { reply: typeof parsed.reply === 'string' ? parsed.reply : '', suggestions: cleanSuggestions(parsed.suggestions, projectIdsIn(context)) }
+  return { reply: typeof parsed.reply === 'string' ? parsed.reply : '', suggestions: cleanSuggestions(parsed.suggestions, projectIdsIn(context)), debug }
 }
 
 const json = (status: number, data: unknown) =>
@@ -204,8 +224,9 @@ export async function POST(request: Request): Promise<Response> {
     return json(200, await ask(ai, messages, context))
   } catch (e) {
     if (e instanceof HttpError) return json(e.status, { error: e.message })
-    if (e instanceof AllModelsBusy) return json(503, { error: e.status === 429
+    if (e instanceof AllModelsBusy) return json(503, { debug: { attempts: (e as AllModelsBusy & { attempts?: Attempt[] }).attempts }, error: e.status === 429
       ? "The free AI limit is used up for now. Wait a minute and try again. If it keeps happening, today's limit is used up and it resets tomorrow."
+      : e.status === 504 ? "The free AI took too long to answer. Try again in a minute, or ask a shorter question."
       : "Google's free AI is busy right now. Wait a minute and try again." })
     if (e instanceof ApiError) {
       console.error('Gemini error', e.status, e.message)

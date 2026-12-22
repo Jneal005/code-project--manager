@@ -75,12 +75,20 @@ export class AssistantError extends Error {
   constructor(status: number, message: string) { super(message); this.status = status }
 }
 
+/** The server gives up after about 50 seconds; this is the browser's backstop. */
+const CLIENT_TIMEOUT_MS = 70000
+
 export async function askAssistant(messages: ChatMessage[], context: string): Promise<AssistantReply> {
   let res: Response
   try {
-    res = await fetch('/api/assistant', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages, context }) })
-  } catch { throw new AssistantError(0, 'Could not reach the assistant. Check your connection.') }
+    res = await fetch('/api/assistant', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages, context }),
+      signal: AbortSignal.timeout(CLIENT_TIMEOUT_MS) })
+  } catch (e) {
+    if ((e as Error)?.name === 'TimeoutError') throw new AssistantError(504, 'No answer came back in time. The free AI may be busy. Try again in a minute.')
+    throw new AssistantError(0, 'Could not reach the assistant. Check your connection.')
+  }
   const data = await res.json().catch(() => null) as (AssistantReply & { error?: string }) | null
-  if (!res.ok || !data) throw new AssistantError(res.status, data?.error || (res.status === 404 ? 'The assistant server is not deployed yet.' : `The assistant failed (${res.status}).`))
+  if (!res.ok || !data) throw new AssistantError(res.status, data?.error || (res.status === 404 ? 'The assistant server is not deployed yet.'
+    : res.status === 504 ? 'No answer came back in time. The free AI may be busy. Try again in a minute.' : `The assistant failed (${res.status}).`))
   return { reply: data.reply ?? '', suggestions: Array.isArray(data.suggestions) ? data.suggestions : [] }
 }
