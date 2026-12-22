@@ -7,6 +7,7 @@ Built with React + TypeScript (Vite) and Supabase (database + sign-in). Hosted o
 ## What works now (version 1: Library)
 
 - Project cards: name, one-line description, stage pipeline, progress bar, open problems, last updated
+- Focus: plan blocks of time for a project (date, start, end, feature); a countdown bar runs on every page during a block, and time in finished blocks adds up. Needs `supabase/migrations/0004_focus_blocks.sql` (the Focus page walks you through it)
 - Grid view and Board view (grouped by stage)
 - Add, edit, archive and restore projects; click a pipeline step to change stage
 - Likes, comments, playlists
@@ -29,6 +30,7 @@ Nothing is a manual number.
 | updates | Dated updates; the version history |
 | roadmap_items | Milestones and steps; drives the progress bar |
 | problems | Bugs/blockers with severity, status and solution |
+| focus_blocks | Time set aside for a project: start, end, task, and planned / done / skipped |
 | reminders | "Work on X at 5pm" (feature comes later) |
 
 Every row has a `user_id`, and Row Level Security means each signed-in person sees only their own rows.

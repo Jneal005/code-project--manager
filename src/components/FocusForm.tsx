@@ -1,0 +1,73 @@
+import { useState } from 'react'
+import type { Db, FocusBlock } from '../lib/types'
+import { MIN, dateKey, overlaps, span, timeKey, timeRange, toRange } from '../lib/focus'
+import { ordered } from '../lib/roadmap'
+
+export type FocusDraft = { block?: FocusBlock; projectId?: string; startNow?: boolean }
+export type FocusFields = Pick<FocusBlock, 'project_id' | 'task' | 'starts_at' | 'ends_at'>
+
+const LENGTHS = [25, 50, 60, 90]
+
+function initial({ block, projectId, startNow }: FocusDraft) {
+  let from: Date, to: Date
+  if (block) { from = new Date(block.starts_at); to = new Date(block.ends_at) }
+  else {
+    from = new Date(); from.setSeconds(0, 0)
+    if (!startNow) from.setHours(from.getHours() + 1, 0)
+    to = new Date(+from + 60 * MIN)
+  }
+  return { project: block?.project_id ?? projectId ?? '', task: block?.task ?? '', date: dateKey(from), from: timeKey(from), to: timeKey(to) }
+}
+
+/** Mount it fresh for each block (the parent sets a key), so it always opens with the right values. */
+export function FocusForm({ db, draft, onSave, onClose }: { db: Db; draft: FocusDraft; onSave: (f: FocusFields) => Promise<boolean>; onClose: () => void }) {
+  const [f, setF] = useState(() => initial(draft))
+  const [busy, setBusy] = useState(false)
+  const projects = db.projects.filter(p => !p.archived || p.id === f.project).sort((a, b) => a.name.localeCompare(b.name))
+  const steps = ordered(db.roadmap_items.filter(r => r.project_id === f.project && r.status !== 'done'))
+  const range = toRange(f.date, f.from, f.to)
+  const length = range ? +range.to - +range.from : 0
+  const clash = range ? overlaps(db.focus_blocks, +range.from, +range.to, draft.block?.id) : []
+
+  const setLength = (min: number, from = f.from) => {
+    const r = toRange(f.date, from, from)
+    return r ? timeKey(new Date(+r.from + min * MIN)) : f.to
+  }
+
+  return (
+    <form className="stackf" onSubmit={async e => {
+      e.preventDefault()
+      if (!range || !f.project) return
+      // Keep the exact seconds of an untouched time, such as a block that was started early.
+      const keep = (iso: string | undefined, d: Date) => iso && Math.floor(Date.parse(iso) / MIN) * MIN === +d ? iso : d.toISOString()
+      setBusy(true)
+      const ok = await onSave({ project_id: f.project, task: f.task.trim(), starts_at: keep(draft.block?.starts_at, range.from), ends_at: keep(draft.block?.ends_at, range.to) })
+      setBusy(false)
+      if (ok) onClose()
+    }}>
+      <div><label htmlFor="fb-project">Project</label>
+        <select id="fb-project" required value={f.project} onChange={e => setF({ ...f, project: e.target.value })}>
+          <option value="">Pick a project</option>
+          {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select></div>
+      <div><label htmlFor="fb-task">Feature or task (optional)</label>
+        <input id="fb-task" list="fb-steps" maxLength={200} autoComplete="off" placeholder="Edit and upgrade CSS layout" value={f.task} onChange={e => setF({ ...f, task: e.target.value })} />
+        <datalist id="fb-steps">{steps.map(s => <option key={s.id} value={s.title} />)}</datalist>
+        {steps.length > 0 && <p className="note">Type your own, or pick one of this project's roadmap steps.</p>}</div>
+      <div><label htmlFor="fb-date">Date</label>
+        <input id="fb-date" type="date" required value={f.date} onChange={e => setF({ ...f, date: e.target.value })} /></div>
+      <div className="two">
+        <div><label htmlFor="fb-from">Start</label>
+          <input id="fb-from" type="time" required value={f.from} onChange={e => setF({ ...f, from: e.target.value, to: length && e.target.value ? setLength(length / MIN, e.target.value) : f.to })} /></div>
+        <div><label htmlFor="fb-to">End</label>
+          <input id="fb-to" type="time" required value={f.to} onChange={e => setF({ ...f, to: e.target.value })} /></div>
+      </div>
+      <div className="chips" role="group" aria-label="Length">
+        {LENGTHS.map(m => <button key={m} type="button" className="chip" aria-pressed={length === m * MIN} onClick={() => setF({ ...f, to: setLength(m) })}>{span(m * MIN)}</button>)}
+      </div>
+      {range && <p className="muted" aria-live="polite">{span(length)} long{dateKey(range.from) === dateKey(range.to) ? '' : ', ends the next day'}.</p>}
+      {clash.length > 0 && <p className="warn" role="status">Overlaps with {db.projects.find(p => p.id === clash[0].project_id)?.name ?? 'another block'}, {timeRange(clash[0])}. You can still save it.</p>}
+      <div className="dacts"><button type="button" onClick={onClose}>Cancel</button><button type="submit" className="pri" disabled={busy}>Save</button></div>
+    </form>
+  )
+}

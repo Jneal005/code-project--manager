@@ -4,8 +4,9 @@ import type { Db } from '../lib/types'
 import { fmtDate, stageLabel, stats, toDate, today } from '../lib/util'
 import { Pipeline } from './Pipeline'
 import { Roadmap } from './Roadmap'
+import { ProjectFocus } from './Focus'
 
-export function ProjectPage({ db, id, loaded, act }: { db: Db; id: string; loaded: boolean; act: Actions }) {
+export function ProjectPage({ db, id, loaded, act, focusReady }: { db: Db; id: string; loaded: boolean; act: Actions; focusReady: boolean }) {
   const p = db.projects.find(x => x.id === id)
   const [wlo, setWlo] = useState('')
   const [up, setUp] = useState({ date: today(), version: '', title: '', body: '' })
@@ -44,6 +45,7 @@ export function ProjectPage({ db, id, loaded, act }: { db: Db; id: string; loade
           </div>
         </div>
         <Roadmap db={db} projectId={p.id} act={act} />
+        <ProjectFocus key={p.id} db={db} ready={loaded && focusReady} act={act} projectId={p.id} />
         <div className="cols">
           <section>
             <h3>Where I left off</h3>

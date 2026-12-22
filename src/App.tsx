@@ -10,6 +10,11 @@ import { PlaylistPicker } from './components/PlaylistPicker'
 import { Login, SetPassword, Setup } from './components/Login'
 import { Modal } from './components/Modal'
 import { ThemeToggle } from './components/ThemeToggle'
+import { Timer } from 'lucide-react'
+import type { FocusBlock } from './lib/types'
+import type { FocusFields } from './components/FocusForm'
+import { FocusPage } from './components/Focus'
+import { FocusBar } from './components/FocusBar'
 import { REQUIRE_LOGIN } from './lib/config'
 
 export type Actions = ReturnType<typeof useActions>
@@ -53,6 +58,23 @@ function useActions(write: ReturnType<typeof useDb>['write'], setForm: (f: FormS
       ? sb.from('playlist_projects').upsert({ playlist_id, project_id, position: Date.now() })
       : sb.from('playlist_projects').delete().eq('playlist_id', playlist_id).eq('project_id', project_id)),
     addUpdate: (u: Omit<Update, 'id' | 'created_at'>) => write(['updates'], () => sb.from('updates').insert(u)),
+    saveBlock: (f: FocusFields, old?: FocusBlock) => write(['focus_blocks'], () => old
+      ? sb.from('focus_blocks').update(f).eq('id', old.id) : sb.from('focus_blocks').insert(f)),
+    /** Begin now and keep the planned length. */
+    startBlock: (b: FocusBlock) => write(['focus_blocks'], () => sb.from('focus_blocks')
+      .update({ starts_at: now(), ends_at: new Date(Date.now() + Date.parse(b.ends_at) - Date.parse(b.starts_at)).toISOString() }).eq('id', b.id)),
+    /** Finishing early shortens the block, so focus totals stay true. A done block counts as work on the project. */
+    finishBlock: async (b: FocusBlock, status: 'done' | 'skipped') => {
+      const early = status === 'done' && Date.now() < Date.parse(b.ends_at) && Date.now() > Date.parse(b.starts_at)
+      const ok = await write(['focus_blocks'], () => sb.from('focus_blocks').update(early ? { status, ends_at: now() } : { status }).eq('id', b.id))
+      if (ok && status === 'done') await write(['projects'], () => sb.from('projects').update({ updated_at: now() }).eq('id', b.project_id))
+      return ok
+    },
+    /** While it runs, adds to the end. Once time is up, runs again from now. */
+    extendBlock: (b: FocusBlock, minutes: number) => write(['focus_blocks'], () => sb.from('focus_blocks')
+      .update({ ends_at: new Date(Math.max(Date.now(), Date.parse(b.ends_at)) + minutes * 60_000).toISOString() }).eq('id', b.id)),
+    deleteBlock: (id: string) => write(['focus_blocks'], () => sb.from('focus_blocks').delete().eq('id', id)),
+    reloadBlocks: () => write(['focus_blocks'], async () => ({ error: null })),
     addComment: (parent_id: string, body: string) => write(['comments'], () => sb.from('comments').insert({ parent_type: 'project', parent_id, body })),
     addRoadmap: async (r: Omit<RoadmapItem, 'id' | 'status'>) => {
       const ok = await write(['roadmap_items'], () => sb.from('roadmap_items').insert(r))
@@ -76,7 +98,7 @@ function useActions(write: ReturnType<typeof useDb>['write'], setForm: (f: FormS
 }
 
 function Signed({ session }: { session: Session | null }) {
-  const { db, loaded, error, setError, write } = useDb(session ? session.user.id : 'open')
+  const { db, loaded, missing, error, setError, write } = useDb(session ? session.user.id : 'open')
   const [form, setForm] = useState<FormState>(null)
   const [picker, setPicker] = useState<string | null>(null)
   const [pwOpen, setPwOpen] = useState(false)
@@ -84,13 +106,17 @@ function Signed({ session }: { session: Session | null }) {
   const route = useRoute()
   const closeForm = useCallback(() => setForm(null), [])
   const projectId = route.startsWith('p/') ? route.slice(2) : null
+  const focusReady = !missing.includes('focus_blocks')
   const view = route === 'board' ? 'board' : 'grid'
 
   return (
     <>
       <Header email={session?.user.email} onNew={act.create} onPassword={session ? () => setPwOpen(true) : undefined} />
+      <FocusBar db={db} act={act} />
       {error && <p className="band err" role="alert">{error} <button type="button" className="ghost" onClick={() => setError('')}>Dismiss</button></p>}
-      {projectId ? <ProjectPage db={db} id={projectId} loaded={loaded} act={act} /> : <Library db={db} loaded={loaded} view={view} act={act} />}
+      {projectId ? <ProjectPage db={db} id={projectId} loaded={loaded} act={act} focusReady={focusReady} />
+        : route === 'focus' ? <FocusPage db={db} ready={focusReady} loaded={loaded} act={act} />
+        : <Library db={db} loaded={loaded} view={view} act={act} />}
       <ProjectForm state={form} onClose={closeForm} onSave={f => act.saveProject(f, form)} />
       <PlaylistPicker db={db} projectId={picker} act={act} onClose={() => setPicker(null)} />
       <Modal open={pwOpen} onClose={() => setPwOpen(false)} title="Set password">
@@ -110,6 +136,7 @@ function Header({ email, onNew, onPassword }: { email?: string; onNew?: () => vo
         </div>
         <div className="ctl">
           <ThemeToggle />
+          {onNew && <button type="button" className="ghost light theme" onClick={() => { location.hash = 'focus' }}><Timer size={20} aria-hidden="true" /><span>Focus</span></button>}
           {onNew && <button type="button" className="pri" onClick={onNew}>+ New project</button>}
           {onPassword && <>
             <button type="button" className="ghost light" onClick={onPassword}>Set password</button>
