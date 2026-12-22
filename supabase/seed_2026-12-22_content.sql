@@ -25,6 +25,10 @@ insert into public.todos (title)
 select 'Confirm or change the suggested order in Next and Later'
 where not exists (select 1 from public.todos where title = 'Confirm or change the suggested order in Next and Later');
 
+insert into public.todos (title)
+select 'Pick a priority lane for Burrow, The Bible search and ask, Collect (x), Job Finder and Research Bot'
+where not exists (select 1 from public.todos where title = 'Pick a priority lane for Burrow, The Bible search and ask, Collect (x), Job Finder and Research Bot');
+
 insert into public.todos (project_id, title)
 select p.id, 'List what''s done and what''s left, to set the progress bar'
 from public.projects p
@@ -33,7 +37,7 @@ where p.name in ('Trading bot (multi-strategy)', 'Bible the Game', 'Job applicat
 
 commit;
 
--- Check: 24 projects in lanes, and at least 1 focus block and 6 to-dos.
+-- Check: 24 projects in lanes, and at least 1 focus block and 7 to-dos.
 select (select count(*) from public.projects where lane is not null) as projects_in_lanes,
        (select count(*) from public.focus_blocks) as focus_blocks,
        (select count(*) from public.todos) as todos;
