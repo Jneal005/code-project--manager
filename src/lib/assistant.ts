@@ -1,4 +1,4 @@
-import type { Db } from './types'
+import type { Db, Project } from './types'
 
 export interface ChatMessage { role: 'user' | 'assistant'; content: string }
 export interface Suggestion { project_id: string; title: string; is_milestone: boolean; priority: number; due_date: string | null; why: string }
@@ -8,26 +8,68 @@ const PASS_KEY = 'cpm.assistant.passcode'
 export const savedPasscode = () => { try { return localStorage.getItem(PASS_KEY) || '' } catch { return '' } }
 export const savePasscode = (p: string) => { try { p ? localStorage.setItem(PASS_KEY, p) : localStorage.removeItem(PASS_KEY) } catch { /* ignore */ } }
 
+/** Must stay under the server's cap (MAX_CONTEXT_CHARS in api/assistant.ts). */
+export const CONTEXT_BUDGET = 100000
+
+const LANE_ORDER: Record<string, number> = { now: 0, next: 1, later: 2, parked: 3, dropped: 4 }
+const ROLE_ORDER: Record<string, number> = { main: 0, side: 1, background: 2 }
+const cut = (s: string | undefined | null, n: number) => { const t = (s ?? '').trim(); return t.length > n ? t.slice(0, n) + '…' : t }
+
 /**
- * A compact snapshot of J's real data for the AI to read. Archived projects
- * are left out, and long lists are trimmed so a request stays small.
+ * A compact snapshot of J's real data for the AI to read, most important
+ * projects first (Now lane, then main / side / background, then the other
+ * lanes). Archived projects are left out. Parked and Dropped projects get a
+ * short summary. If the snapshot is still too big, projects at the end of the
+ * list are shortened until it fits CONTEXT_BUDGET.
  */
-export function buildContext(db: Db, focusId: string | null) {
-  const projects = db.projects.filter(p => !p.archived || p.id === focusId).map(p => ({
-    id: p.id,
-    name: p.name,
-    stage: p.stage,
-    description: p.description,
-    where_left_off: p.where_left_off,
-    last_updated: p.updated_at.slice(0, 10),
-    roadmap: db.roadmap_items.filter(r => r.project_id === p.id).sort((a, b) => a.position - b.position).slice(0, 60)
-      .map(r => ({ title: r.title, status: r.status, priority: r.priority, milestone: r.is_milestone, due: r.due_date })),
-    recent_updates: db.updates.filter(u => u.project_id === p.id).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5)
-      .map(u => ({ date: u.date, version: u.version, title: u.title, body: u.body.slice(0, 400) })),
-    open_problems: db.problems.filter(x => x.project_id === p.id && x.status !== 'solved')
-      .map(x => ({ title: x.title, severity: x.severity, status: x.status })),
-  }))
-  return JSON.stringify({ looking_at_project_id: focusId, projects })
+export function buildContext(db: Db, focusId: string | null, now = new Date()) {
+  const lanesReady = db.projects.some(p => 'lane' in p)
+  const rank = (p: Project) => [LANE_ORDER[p.lane ?? ''] ?? 5, ROLE_ORDER[p.focus_role ?? ''] ?? 3, p.lane_position ?? 999]
+  const list = db.projects.filter(p => !p.archived || p.id === focusId).sort((a, b) => {
+    const x = rank(a), y = rank(b)
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || a.name.localeCompare(b.name)
+  })
+  const today = now.toISOString().slice(0, 10)
+
+  const short = (p: Project) => ({
+    id: p.id, name: p.name, stage: p.stage,
+    ...(lanesReady ? { lane: p.lane ?? null, lane_position: p.lane_position ?? null, lane_order_suggested: !!p.lane_suggested, focus_role: p.focus_role ?? null } : {}),
+    description: cut(p.description, 200),
+    status_note: cut(p.status_note, 200),
+  })
+  const full = (p: Project) => {
+    const items = db.roadmap_items.filter(r => r.project_id === p.id).sort((a, b) => a.position - b.position)
+    const open = items.filter(r => r.status !== 'done')
+    const done = items.filter(r => r.status === 'done')
+    return {
+      ...short(p),
+      description: cut(p.description, 500),
+      status_note: cut(p.status_note, 800),
+      key_features: cut(p.key_features, 1000),
+      notes: cut(p.notes, 1200),
+      where_left_off: cut(p.where_left_off, 800),
+      last_updated: p.updated_at.slice(0, 10),
+      roadmap_open: open.slice(0, 40).map(r => ({ title: r.title, status: r.status, priority: r.priority, milestone: r.is_milestone, due: r.due_date })),
+      roadmap_done_count: done.length,
+      roadmap_done_recent: done.slice(-5).map(r => r.title),
+      recent_updates: db.updates.filter(u => u.project_id === p.id).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5)
+        .map(u => ({ date: u.date, version: u.version, title: u.title, body: cut(u.body, 300) })),
+      open_problems: db.problems.filter(x => x.project_id === p.id && x.status !== 'solved')
+        .map(x => ({ title: x.title, severity: x.severity, status: x.status })),
+      focus_blocks_upcoming: db.focus_blocks.filter(b => b.project_id === p.id && b.status === 'planned' && b.ends_at.slice(0, 10) >= today)
+        .sort((a, b) => a.starts_at.localeCompare(b.starts_at)).slice(0, 3).map(b => ({ starts: b.starts_at, ends: b.ends_at, task: b.task })),
+    }
+  }
+  const brief = (p: Project) => p.id !== focusId && (p.lane === 'parked' || p.lane === 'dropped')
+  const rows: object[] = list.map(p => brief(p) ? short(p) : full(p))
+  const pack = () => JSON.stringify({ today, lanes_set_up: lanesReady, looking_at_project_id: focusId, projects: rows })
+  let out = pack()
+  // Too big: shorten from the least important end, never the project J is looking at.
+  for (let k = list.length - 1; out.length > CONTEXT_BUDGET && k >= 0; k--) {
+    if (list[k].id === focusId) continue
+    rows[k] = short(list[k]); out = pack()
+  }
+  return out
 }
 
 export class AssistantError extends Error {

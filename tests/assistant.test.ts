@@ -13,7 +13,7 @@ eq(status(() => parseRequest({ messages: msg }, env)), 401, 'no passcode refused
 eq(status(() => parseRequest({ passcode: 'open-sesame', messages: [] }, env)), 400, 'empty chat refused')
 eq(status(() => parseRequest({ passcode: 'open-sesame', messages: [{ role: 'system', content: 'x' }] }, env)), 400, 'only user/assistant roles')
 eq(status(() => parseRequest({ passcode: 'open-sesame', messages: [...msg, { role: 'assistant', content: 'yo' }] }, env)), 400, 'last turn must be the user')
-eq(status(() => parseRequest({ passcode: 'open-sesame', messages: msg, context: 'x'.repeat(70000) }, env)), 413, 'oversized data refused')
+eq(status(() => parseRequest({ passcode: 'open-sesame', messages: msg, context: 'x'.repeat(130000) }, env)), 413, 'oversized data refused')
 eq(parseRequest({ passcode: 'open-sesame', messages: [{ role: 'user', content: 'y'.repeat(9000) }] }, env).messages[0].content.length, 4000, 'long message trimmed')
 
 const ids = new Set(['p1'])
