@@ -7,9 +7,9 @@ Built with React + TypeScript (Vite) and Supabase (database + sign-in). Hosted o
 ## What works now (version 1: Library)
 
 - Project cards: name, one-line description, stage pipeline, progress bar, open problems, last updated
-- Focus: plan blocks of time for a project (date, start, end, feature); a countdown bar runs on every page during a block, and time in finished blocks adds up. Needs `supabase/migrations/0004_focus_blocks.sql` (the Focus page walks you through it)
+- Focus: plan blocks of time for a project (date, start, end, feature); a countdown bar runs on every page during a block, and time in finished blocks adds up. Table: `supabase/migrations/0004_focus_blocks.sql`
 - To-do: quick tasks with an optional project and due date. Separate from the roadmap: a to-do never counts toward progress, and
-  "Move to roadmap" turns one into a step. Needs `supabase/migrations/0005_todos.sql` (the To-do page walks you through it)
+  "Move to roadmap" turns one into a step. Table: `supabase/migrations/0005_todos.sql`
 - Grid view and Board view (grouped by stage)
 - Add, edit, archive and restore projects; click a pipeline step to change stage
 - Likes, comments, playlists
@@ -53,9 +53,10 @@ Never reset data: change the schema with a new migration file that keeps existin
    **Project Settings > API**. Deploy.
 4. Run `supabase/migrations/0002_open_access.sql` in the SQL Editor (no login for now).
 5. Run `supabase/seed.sql` to add the starting projects.
-6. Run `supabase/seed_2026-12-21_lanes.sql`. It first applies migration 0003 (priority lanes,
-   status, key features, notes), then adds J's 24 projects, the Now / Next / Later / Parked /
-   Dropped playlists, and each listed next step as the first roadmap step. Safe to run twice.
+6. Open the site's Priority, Focus or To-do page and use **Copy the setup code**, then paste it into the
+   SQL Editor and run it. That single paste (built in `src/lib/setupSql.ts`) covers all three pages:
+   migrations 0003 to 0005, J's 24 projects and lane playlists, and the first focus block and to-dos.
+   It never deletes anything and is safe to run twice.
 
 **Priority lanes:** each project can sit in one lane (Now, Next, Later, Parked, Dropped). Change it
 with **Edit > Priority lane**: the project moves to the end of that lane and into the matching

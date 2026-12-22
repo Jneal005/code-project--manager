@@ -4,7 +4,6 @@ import type { Db, Todo } from '../lib/types'
 import { groupTodos, openTodos } from '../lib/todos'
 import { fmtDate, plural, toDate, today } from '../lib/util'
 import { SetupPanel } from './SetupPanel'
-import setupSql from '../../supabase/migrations/0005_todos.sql?raw'
 import './todos.css'
 
 export type TodoFields = Pick<Todo, 'title' | 'project_id' | 'due_date'>
@@ -29,8 +28,8 @@ export function TodoPage({ db, ready, loaded, act }: { db: Db; ready: boolean; l
           <p className="muted">Quick tasks and errands. Steps that build a project go on its roadmap.</p>
         </div>
         {!loaded ? <p className="muted">Loading…</p> : !ready ? (
-          <SetupPanel sql={setupSql} recheck={() => act.refresh(['todos'])} notYet="Not there yet. If you just ran it, wait a few seconds and check again.">
-            The to-do list needs one new table in your database. Your projects are not changed.
+          <SetupPanel act={act}>
+            The to-do list needs a new table in your database.
           </SetupPanel>
         ) : <>
           <TodoForm db={db} label="Add" onSave={act.addTodo} />

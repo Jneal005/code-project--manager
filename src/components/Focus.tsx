@@ -6,7 +6,6 @@ import { useNow } from '../lib/useNow'
 import { SetupPanel } from './SetupPanel'
 import { FocusForm, type FocusDraft } from './FocusForm'
 import { Modal } from './Modal'
-import setupSql from '../../supabase/migrations/0004_focus_blocks.sql?raw'
 import './focus.css'
 
 type Props = { db: Db; ready: boolean; act: Actions }
@@ -51,8 +50,8 @@ export function FocusPage({ db, ready, loaded, act }: Props & { loaded: boolean 
             <button type="button" onClick={() => setDraft({ startNow: true })}>Start now</button>
           </div>}
         </div>
-        {!loaded ? <p className="muted">Loading…</p> : !ready ? <SetupPanel sql={setupSql} recheck={act.reloadBlocks} notYet="Not there yet. If you just ran it, wait a few seconds and check again.">
-          Focus blocks need one new table in your database. Your projects are not changed.
+        {!loaded ? <p className="muted">Loading…</p> : !ready ? <SetupPanel act={act}>
+          Focus blocks need a new table in your database.
         </SetupPanel> : <>
           <div className="figs">
             <div className="fig"><b>{span(planned)}</b><span>Planned today</span></div>

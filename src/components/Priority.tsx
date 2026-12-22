@@ -4,7 +4,6 @@ import { LANES, type Db, type Lane, type Project } from '../lib/types'
 import { nextStep } from '../lib/roadmap'
 import { hasLanes, roleLabel, stageLabel, stats } from '../lib/util'
 import { SetupPanel } from './SetupPanel'
-import setupSql from '../../supabase/seed_2026-12-21_lanes.sql?raw'
 import './priority.css'
 
 const HINT: Record<Lane, string> = {
@@ -31,8 +30,8 @@ export function PriorityPage({ db, loaded, act }: { db: Db; loaded: boolean; act
           <h2>Priority list</h2>
           <p className="muted">Judge new ideas on three questions: does it fit my values, is it useful, is it entertaining?</p>
         </div>
-        {!loaded ? <p className="muted">Loading…</p> : !ready ? <SetupPanel sql={setupSql} recheck={() => act.refresh(['projects', 'playlists', 'playlist_projects', 'roadmap_items'])} notYet="If the list still doesn’t show, wait a few seconds and check again.">
-          The priority list needs your lanes loaded: this adds the lane columns, your 24 projects and the Now / Next / Later / Parked / Dropped playlists. Nothing is deleted.
+        {!loaded ? <p className="muted">Loading…</p> : !ready ? <SetupPanel act={act}>
+          The priority list needs your lanes, your 24 projects and the lane playlists loaded.
         </SetupPanel> : <>
           {LANES.map(l => {
             const ps = inLane(l.key)
