@@ -32,7 +32,7 @@ const fake = { models: { generateContent: async (p: typeof sent) => { sent = p; 
 const r = await ask(fake, [{ role: 'user', content: 'what next?' }], JSON.stringify({ projects: [{ id: 'p1', name: 'Burrow' }] }))
 eq(r.reply, 'Do the login.', 'reply parsed')
 eq(r.suggestions.length, 1, 'suggestion kept')
-eq(sent.model, 'gemini-3.8-flash', 'default model')
+eq(sent.model, 'gemini-3.5-flash-lite', 'default model')
 eq(sent.contents!.map(c => c.role), ['user', 'model', 'user'], 'data turn + chat, Gemini roles')
 const bad = { models: { generateContent: async () => ({ text: 'not json' }) } } as unknown as GoogleGenAI
 eq((await ask(bad, [{ role: 'user', content: 'x' }], '')).suggestions, [], 'garbled reply is safe')
