@@ -66,7 +66,8 @@ Never reset data: change the schema with a new migration file that keeps existin
    It never deletes anything, and it leaves out the 24-project part once lanes are loaded.
 
 **Tags and card summaries** (`supabase/migrations/0009_tags_and_summary.sql`): each project has editable tags, usable as a
-Library filter, and an optional short summary for its card. **Edit > Summarize with AI** suggests a summary and tags; nothing
+Library filter. They come from a reusable list (table `tags`); after a new tag is typed, the form asks whether to add it to that
+list or use it on that project only. Each project also has an optional short summary for its card. **Edit > Summarize with AI** suggests a summary and tags; nothing
 is saved until accepted, and the full description is always kept. Until the migration runs, these fields stay hidden.
 `supabase/seed_2026-12-23_tags.sql` holds starting tags and only fills projects that have none.
 

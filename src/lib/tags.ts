@@ -13,12 +13,14 @@ export function allTags(db: Db) {
   return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([t]) => t)
 }
 
+export const hasTag = (list: string[], t: string) => list.some(x => x.toLowerCase() === t.toLowerCase())
+
 /** Adds what was typed ("game, AI") to a list. Skips repeats, and reuses the spelling of a tag that already exists. */
 export function addTags(list: string[], typed: string, known: string[] = []) {
   const out = [...list]
   for (const raw of typed.split(',')) {
     const t = raw.trim().replace(/\s+/g, ' ').slice(0, MAX_TAG_CHARS).trim()
-    if (!t || out.length >= MAX_TAGS || out.some(x => x.toLowerCase() === t.toLowerCase())) continue
+    if (!t || out.length >= MAX_TAGS || hasTag(out, t)) continue
     out.push(known.find(k => k.toLowerCase() === t.toLowerCase()) ?? t)
   }
   return out

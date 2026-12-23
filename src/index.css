@@ -78,6 +78,10 @@ code{overflow-wrap:anywhere}
 .board :is(.cf-stage,.cf-dots){display:none}
 .board .cf-when{margin-left:0}
 .tagbox{display:grid;gap:8px}
+.tag-edit.on{background:var(--zone);border-color:transparent;color:var(--coi);font-weight:600}
+.tag-list{gap:6px}
+.tag-manage{min-height:36px;font-size:14px}
+.tag-ask{display:grid;gap:10px;padding:12px 14px;border-radius:10px;background:var(--zone)}
 .tag-edit{display:inline-flex;gap:5px;align-items:center;min-height:36px;padding:0 12px;border-radius:999px;font-size:14px}
 .sumz{display:grid;gap:8px;justify-items:start}
 .sumz-go{display:inline-flex;gap:7px;align-items:center;padding:0 4px}
