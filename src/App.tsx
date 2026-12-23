@@ -3,7 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import { clearConnection, configured, fromSetupScreen, supabase } from './lib/supabase'
 import { useDb } from './lib/data'
 import { LANES, type Db, type Idea, type Lane, type Project, type RoadmapItem, type Update } from './lib/types'
-import { hasLanes, laneLabel } from './lib/util'
+import { deleteEffects, hasLanes, laneLabel } from './lib/util'
 import { hasTags } from './lib/tags'
 import { TodayPage } from './components/Today'
 import { Library } from './components/Library'
@@ -45,7 +45,7 @@ async function syncLanePlaylist(projectId: string, from: Lane | null, to: Lane |
   if (pl) await sb.from('playlist_projects').upsert({ playlist_id: pl, project_id: projectId, position })
 }
 
-function useActions(write: ReturnType<typeof useDb>['write'], setForm: (f: FormState) => void, setPicker: (id: string | null) => void) {
+function useActions(write: ReturnType<typeof useDb>['write'], reload: ReturnType<typeof useDb>['reload'], setForm: (f: FormState) => void, setPicker: (id: string | null) => void) {
   const sb = supabase!
   const now = () => new Date().toISOString()
   return useMemo(() => ({
@@ -80,6 +80,17 @@ function useActions(write: ReturnType<typeof useDb>['write'], setForm: (f: FormS
         await write(['projects'], async () => ({ error: null }))
       }
       if (moved && id) await syncLanePlaylist(id, old?.lane ?? null, lane, (f.lane_position as number | null) ?? 0, db)
+      return true
+    },
+    /** Permanent. The database removes the project's own rows and unlinks its to-dos, reminders and idea.
+     *  Comments have no such link, so they are cleared here, after the project is gone: a failure never loses them. */
+    deleteProject: async (id: string, db: Db) => {
+      if (!await write([], () => sb.from('projects').delete().eq('id', id))) return false
+      if (location.hash.replace(/^#\/?/, '') === 'p/' + id) location.hash = 'library'
+      const parents = [id, ...db.problems.filter(p => p.project_id === id).map(p => p.id)]
+      await write([], () => sb.from('comments').delete().in('parent_id', parents))
+      // Not `write`: that would clear an error from the line above.
+      await reload(['projects', 'playlist_projects', 'ideas', 'comments', 'updates', 'roadmap_items', 'problems', 'reminders', 'focus_blocks', 'todos'])
       return true
     },
     /** Priority page: move a project to the end of another lane (or out of all lanes). */
@@ -164,18 +175,18 @@ function useActions(write: ReturnType<typeof useDb>['write'], setForm: (f: FormS
     },
     refresh: (tables: Parameters<typeof write>[0]) => write(tables, async () => ({ error: null })),
     deleteComment: (id: string) => write(['comments'], () => sb.from('comments').delete().eq('id', id)),
-  }), [write, setForm, setPicker, sb])
+  }), [write, reload, setForm, setPicker, sb])
 }
 
 /** Any other address opens Home. */
 const PAGES = ['library', 'board', 'priority', 'focus', 'todo', 'today']
 
 function Signed({ session }: { session: Session | null }) {
-  const { db, loaded, missing, error, setError, write } = useDb(session ? session.user.id : 'open')
+  const { db, loaded, missing, error, setError, write, reload } = useDb(session ? session.user.id : 'open')
   const [form, setForm] = useState<FormState>(null)
   const [picker, setPicker] = useState<string | null>(null)
   const [pwOpen, setPwOpen] = useState(false)
-  const act = useActions(write, setForm, setPicker)
+  const act = useActions(write, reload, setForm, setPicker)
   const route = useRoute()
   const closeForm = useCallback(() => setForm(null), [])
   const projectId = route.startsWith('p/') ? route.slice(2) : null
@@ -199,7 +210,9 @@ function Signed({ session }: { session: Session | null }) {
         : route === 'library' || route === 'board' ? <Library db={db} loaded={loaded} view={route === 'board' ? 'board' : 'grid'} act={act} />
         : route === 'today' ? <TodayPage db={db} loaded={loaded} focusReady={focusReady} todosReady={!missing.includes('todos')} act={act} />
         : null}
-      <ProjectForm state={form} lanes={hasLanes(db)} tags={hasTags(db) ? tagList : null} onClose={closeForm} onSave={async f => {
+      <ProjectForm state={form} lanes={hasLanes(db)} tags={hasTags(db) ? tagList : null} onClose={closeForm}
+        effects={loaded && form?.project ? deleteEffects(db, form.project.id) : null}
+        onDelete={p => act.deleteProject(p.id, db)} onArchive={p => act.update(p.id, { archived: true })} onSave={async f => {
         const ok = await act.saveProject(f, form, db)
         if (ok) await act.refresh(['playlists', 'playlist_projects'])
         return ok

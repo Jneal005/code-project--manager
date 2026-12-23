@@ -28,14 +28,16 @@ export function useDb(userId: string | null) {
     return () => { live = false }
   }, [userId, load])
 
+  const reload = useCallback((tables: Table[]) => Promise.all(tables.map(load)).then(() => {}, () => {}), [load])
+
   /** Run a write, then refresh the tables it touched. Returns true on success. */
   const write = useCallback(async (tables: Table[], fn: () => PromiseLike<{ error: { message: string } | null }>) => {
     const { error } = await fn()
     if (error) { setError(error.message); return false }
     setError('')
-    await Promise.all(tables.map(load)).catch(() => {})
+    await reload(tables)
     return true
-  }, [load])
+  }, [reload])
 
-  return { db, loaded, missing, error, setError, write }
+  return { db, loaded, missing, error, setError, write, reload }
 }
