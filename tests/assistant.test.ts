@@ -1,5 +1,5 @@
 import type { GoogleGenAI } from '@google/genai'
-import { AllModelsBusy, HttpError, POST, ask, parseSummary, summarize, withFallback, cleanSuggestions, parseRequest, rateLimited } from '../api/assistant'
+import { AllModelsBusy, HttpError, POST, ask, parseSummary, summarize, withFallback, cleanNewProjects, cleanSuggestions, parseRequest, rateLimited } from '../api/assistant'
 
 const eq = (a: unknown, b: unknown, m: string) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.error('FAIL', m, a, b); process.exit(1) } console.log('ok', m) }
 const status = (f: () => unknown) => { try { f(); return 200 } catch (e) { return e instanceof HttpError ? e.status : -1 } }
@@ -96,3 +96,18 @@ eq((await summarize(answering(JSON.stringify({ summary: 'word '.repeat(80), tags
 let garbled: unknown
 try { await summarize(answering('nope'), req) } catch (e) { garbled = e }
 eq((garbled as HttpError).status, 502, 'a garbled summary is an error')
+
+// New projects: names already in the library (any case) and duplicates are dropped, bad stages become idea.
+eq(cleanNewProjects([
+  { name: ' Vocab ', description: '', stage: 'idea', why: 'You asked.' },
+  { name: 'burrow', description: 'dup', stage: 'idea', why: '' },
+  { name: 'VOCAB', description: 'again', stage: 'idea', why: '' },
+  { name: 'Recipe box', description: 'Saves recipes.', stage: 'rocket', why: '' },
+  { name: '', description: '', stage: 'idea', why: '' },
+], new Set(['burrow'])), [
+  { name: 'Vocab', description: '', stage: 'idea', why: 'You asked.' },
+  { name: 'Recipe box', description: 'Saves recipes.', stage: 'idea', why: '' },
+], 'new projects cleaned')
+const fake2 = { models: { generateContent: async () => ({ text: JSON.stringify({ reply: 'Ready to add.', suggestions: [], new_projects: [{ name: 'Vocab', description: '', stage: 'idea', why: 'You asked for it.' }] }) }) } } as unknown as GoogleGenAI
+eq((await ask(fake2, [{ role: 'user', content: 'add a project called Vocab' }], JSON.stringify({ projects: [{ id: 'p1', name: 'Burrow' }] }))).new_projects.map(p => p.name), ['Vocab'], 'new project proposal returned')
+eq((await ask(fake2, [{ role: 'user', content: 'add Vocab' }], JSON.stringify({ projects: [{ id: 'p1', name: 'vocab' }] }))).new_projects, [], 'existing project not proposed again')

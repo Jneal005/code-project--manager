@@ -1,9 +1,10 @@
-import type { Db, Project } from './types'
+import type { Db, Project, Stage } from './types'
 import { openTodos } from './todos'
 
 export interface ChatMessage { role: 'user' | 'assistant'; content: string }
 export interface Suggestion { project_id: string; title: string; is_milestone: boolean; priority: number; due_date: string | null; why: string }
-export interface AssistantReply { reply: string; suggestions: Suggestion[] }
+export interface NewProject { name: string; description: string; stage: Stage; why: string }
+export interface AssistantReply { reply: string; suggestions: Suggestion[]; newProjects: NewProject[] }
 
 /** Must stay under the server's cap (MAX_CONTEXT_CHARS in api/assistant.ts). */
 export const CONTEXT_BUDGET = 100000
@@ -96,7 +97,9 @@ async function post<T>(body: object): Promise<T> {
 
 export async function askAssistant(messages: ChatMessage[], context: string): Promise<AssistantReply> {
   const data = await post<Partial<AssistantReply>>({ messages, context })
-  return { reply: data.reply ?? '', suggestions: Array.isArray(data.suggestions) ? data.suggestions : [] }
+  const raw = data as unknown as { new_projects?: NewProject[] }
+  return { reply: data.reply ?? '', suggestions: Array.isArray(data.suggestions) ? data.suggestions : [],
+    newProjects: Array.isArray(raw.new_projects) ? raw.new_projects : [] }
 }
 
 export interface Summary { summary: string; tags: string[] }
