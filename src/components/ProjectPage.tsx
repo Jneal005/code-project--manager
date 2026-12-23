@@ -30,6 +30,7 @@ export function ProjectPage({ db, id, loaded, act, focusReady }: { db: Db; id: s
           <div className="row"><span className="tag">{stageLabel(p.stage)}</span>
             {p.lane && <span className={'tag lane lane-' + p.lane}>{laneText(p)}</span>}
             {p.focus_role && <span className="tag">{roleLabel(p.focus_role)} project</span>}{p.archived && <span className="tag">Archived</span>}
+            {(p.tags ?? []).map(t => <span key={'t-' + t} className="tag topic">{t}</span>)}
             {inPl.map(l => <span key={l!.id} className="tag">{l!.name}</span>)}</div>
           <h2>{p.name}</h2>
           <p className="desc lead">{p.description || 'No description yet'}</p>

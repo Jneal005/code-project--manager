@@ -32,6 +32,8 @@ export interface Project {
   // Added in migration 0003. Missing (undefined) until that migration has run.
   lane?: Lane | null; lane_position?: number | null; lane_suggested?: boolean; focus_role?: Role | null
   key_features?: string; status_note?: string; notes?: string
+  // Added in migration 0009. `summary` is the short text for cards; `description` stays complete.
+  tags?: string[]; summary?: string
 }
 export interface Playlist { id: string; name: string; description: string; created_at: string }
 export interface PlaylistProject { playlist_id: string; project_id: string; position: number }
@@ -50,13 +52,16 @@ export interface FocusBlock { id: string; project_id: string; task: string; star
 /** A quick task, on its own or linked to a project. Never counts toward progress; roadmap steps do that. */
 export interface Todo { id: string; project_id: string | null; title: string; due_date: string | null; done_at: string | null; created_at: string }
 
+/** A reusable tag, offered on every project. A project stores its own tags by name, in Project.tags. */
+export interface Tag { id: string; name: string; created_at: string }
+
 export interface Db {
   projects: Project[]; playlists: Playlist[]; playlist_projects: PlaylistProject[]; ideas: Idea[]
   comments: Comment[]; updates: Update[]; roadmap_items: RoadmapItem[]; problems: Problem[]; reminders: Reminder[]
-  focus_blocks: FocusBlock[]; todos: Todo[]
+  focus_blocks: FocusBlock[]; todos: Todo[]; tags: Tag[]
 }
 export type Table = keyof Db
-export const TABLES: Table[] = ['projects', 'playlists', 'playlist_projects', 'ideas', 'comments', 'updates', 'roadmap_items', 'problems', 'reminders', 'focus_blocks', 'todos']
+export const TABLES: Table[] = ['projects', 'playlists', 'playlist_projects', 'ideas', 'comments', 'updates', 'roadmap_items', 'problems', 'reminders', 'focus_blocks', 'todos', 'tags']
 /** Tables from newer migrations. Until J runs them, the app works without these. */
-export const OPTIONAL_TABLES: Table[] = ['focus_blocks', 'todos']
-export const emptyDb = (): Db => ({ projects: [], playlists: [], playlist_projects: [], ideas: [], comments: [], updates: [], roadmap_items: [], problems: [], reminders: [], focus_blocks: [], todos: [] })
+export const OPTIONAL_TABLES: Table[] = ['focus_blocks', 'todos', 'tags']
+export const emptyDb = (): Db => ({ projects: [], playlists: [], playlist_projects: [], ideas: [], comments: [], updates: [], roadmap_items: [], problems: [], reminders: [], focus_blocks: [], todos: [], tags: [] })

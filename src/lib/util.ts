@@ -22,6 +22,8 @@ export const roleLabel = (k?: Role | null) => ROLES.find(s => s.key === k)?.labe
 /** "Next · #1 (suggested)" */
 export const laneText = (p: Project) => !p.lane ? '' :
   laneLabel(p.lane) + (p.lane_position ? ` · #${p.lane_position}` : '') + (p.lane_suggested ? ' (suggested)' : '')
+/** Short text for cards and lists: the summary when there is one, else the description. */
+export const cardText = (p: Project) => p.summary || p.description
 export const featureList = (p: Project) => (p.key_features ?? '').split('\n').map(s => s.trim()).filter(Boolean)
 /** True once migration 0003 has run (rows carry the lane column). */
 export const hasLanes = (db: Db) => db.projects.some(p => 'lane' in p)

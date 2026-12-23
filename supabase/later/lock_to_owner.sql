@@ -8,7 +8,7 @@ declare t text; owner uuid := (select id from auth.users order by created_at lim
 begin
   if owner is null then raise exception 'Create your user first (Authentication > Users > Add user).'; end if;
   foreach t in array array['projects','playlists','playlist_projects','ideas','comments',
-                           'updates','roadmap_items','problems','reminders','focus_blocks','todos'] loop
+                           'updates','roadmap_items','problems','reminders','focus_blocks','todos','tags'] loop
     continue when to_regclass('public.' || t) is null; -- a feature that was never set up
     execute format('update public.%I set user_id = %L where user_id is null', t, owner);
     execute format('alter table public.%I alter column user_id set not null', t);

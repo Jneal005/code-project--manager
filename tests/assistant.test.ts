@@ -1,5 +1,5 @@
 import type { GoogleGenAI } from '@google/genai'
-import { AllModelsBusy, HttpError, POST, ask, withFallback, cleanSuggestions, parseRequest, rateLimited } from '../api/assistant'
+import { AllModelsBusy, HttpError, POST, ask, parseSummary, summarize, withFallback, cleanSuggestions, parseRequest, rateLimited } from '../api/assistant'
 
 const eq = (a: unknown, b: unknown, m: string) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.error('FAIL', m, a, b); process.exit(1) } console.log('ok', m) }
 const status = (f: () => unknown) => { try { f(); return 200 } catch (e) { return e instanceof HttpError ? e.status : -1 } }
@@ -84,3 +84,15 @@ let late: unknown
 const t1 = Date.now()
 try { await withFallback(async (_m, ms) => { await new Promise(r => setTimeout(r, ms)); throw Object.assign(new Error('t'), { name: 'TimeoutError' }) }, { models: ['a', 'b', 'c'], attemptMs: 5000, budgetMs: 3300, waitMs: 1 }) } catch (e) { late = e }
 eq([(late as AllModelsBusy).status, Date.now() - t1 < 3400], [504, true], 'never runs past the time budget')
+
+// Summaries of a description.
+eq(status(() => parseSummary({ text: ' ' }, env)), 400, 'nothing to summarize')
+eq(status(() => parseSummary({ text: 'x' }, {})), 503, 'summary needs the key too')
+eq(parseSummary({ name: 'A', text: 'y'.repeat(9000), tags: ['Game', 5] }, env).tags, ['Game'], 'tags in use cleaned')
+const answering = (text: string) => ({ models: { generateContent: async () => ({ text }) } }) as unknown as GoogleGenAI
+const req = { name: 'A', text: 'A long description', tags: [] }
+eq(await summarize(answering(JSON.stringify({ summary: ' Short\n one. ', tags: ['Game', 7, 'AI', 'Bot', 'Extra'] })), req), { summary: 'Short one.', tags: ['Game', 'AI', 'Bot'] }, 'summary cleaned')
+eq((await summarize(answering(JSON.stringify({ summary: 'word '.repeat(80), tags: null })), req)).summary.length <= 160, true, 'long summary shortened')
+let garbled: unknown
+try { await summarize(answering('nope'), req) } catch (e) { garbled = e }
+eq((garbled as HttpError).status, 502, 'a garbled summary is an error')

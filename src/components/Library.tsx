@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Actions } from '../App'
 import { LANES, STAGES, type Db } from '../lib/types'
+import { allTags } from '../lib/tags'
 import { stats } from '../lib/util'
 import { ProjectCard } from './ProjectCard'
 import { StageIcon } from './StageIcon'
@@ -11,17 +12,21 @@ export function Library({ db, loaded, view, act }: { db: Db; loaded: boolean; vi
   const [pl, setPl] = useState('all')
   const [q, setQ] = useState('')
   const [arch, setArch] = useState(false)
+  const [tagPick, setTag] = useState('')
   const [idea, setIdea] = useState('')
   const [stage, setStage] = useState<StageTab>('all')
 
+  const tags = allTags(db)
+  const tag = tags.includes(tagPick) ? tagPick : null
   const playlist = pl === 'all' ? null : db.playlists.find(l => l.id === pl) ?? null
   // Lane playlists first, in lane order; then J's own playlists, oldest first.
   const laneIdx = (name: string) => { const i = LANES.findIndex(l => l.label === name); return i < 0 ? 99 : i }
   const pls = [...db.playlists].sort((a, b) => laneIdx(a.name) - laneIdx(b.name) || a.created_at.localeCompare(b.created_at))
   let ps = db.projects.filter(p => arch || !p.archived)
   if (playlist) { const ids = new Set(db.playlist_projects.filter(x => x.playlist_id === playlist.id).map(x => x.project_id)); ps = ps.filter(p => ids.has(p.id)) }
+  if (tag) ps = ps.filter(p => p.tags?.includes(tag))
   const term = q.trim().toLowerCase()
-  if (term) ps = ps.filter(p => [p.name, p.description, p.key_features, p.status_note, p.notes].join(' ').toLowerCase().includes(term))
+  if (term) ps = ps.filter(p => [p.name, p.description, p.key_features, p.status_note, p.notes, ...(p.tags ?? [])].join(' ').toLowerCase().includes(term))
   if (playlist) {
     // Inside a playlist, keep its order (lane order for Now, Next, ...).
     const pos = new Map(db.playlist_projects.filter(x => x.playlist_id === playlist.id).map(x => [x.project_id, Number(x.position)]))
@@ -36,48 +41,44 @@ export function Library({ db, loaded, view, act }: { db: Db; loaded: boolean; vi
     <>
       <section className="band tools">
         <div className="in ctl">
+          <input type="search" id="q" placeholder="Search projects" aria-label="Search projects" value={q} onChange={e => setQ(e.target.value)} />
           <div className="tog" role="group" aria-label="View">
             <button type="button" aria-pressed={view === 'grid'} onClick={() => act.go('library')}>Grid</button>
             <button type="button" aria-pressed={view === 'board'} onClick={() => act.go('board')}>Board</button>
           </div>
-          <input type="search" id="q" placeholder="Search projects" aria-label="Search projects" value={q} onChange={e => setQ(e.target.value)} />
-          <label className="chk"><input type="checkbox" checked={arch} onChange={e => setArch(e.target.checked)} /> Show archived</label>
+          <select aria-label="Playlist" value={playlist?.id ?? 'all'} onChange={async e => {
+            if (e.target.value !== 'new') return setPl(e.target.value)
+            const n = prompt('Name for the new playlist')?.trim()
+            if (n) { const id = await act.newPlaylist(n); if (id) setPl(id) }
+          }}>
+            <option value="all">All playlists</option>
+            {pls.map(l => <option key={l.id} value={l.id}>{l.name} ({db.playlist_projects.filter(x => x.playlist_id === l.id).length})</option>)}
+            <option value="new">+ New playlist…</option>
+          </select>
+          {tags.length > 0 && <select aria-label="Tag" value={tag ?? ''} onChange={e => setTag(e.target.value)}>
+            <option value="">All tags</option>
+            {tags.map(t => <option key={t} value={t}>{t}</option>)}
+          </select>}
+          {(arch || db.projects.some(p => p.archived)) && <label className="chk"><input type="checkbox" checked={arch} onChange={e => setArch(e.target.checked)} /> Show archived</label>}
+          {playlist && <button type="button" className="ghost" onClick={async () => {
+            if (confirm(`Delete the playlist "${playlist.name}"? The projects in it stay in your library.`) && await act.deletePlaylist(playlist.id)) setPl('all')
+          }}>Delete this playlist</button>}
+          <form className="addrow idea-add" onSubmit={async e => { e.preventDefault(); const t = idea.trim(); if (t && await act.addIdea(t)) setIdea('') }}>
+            <input id="idea" maxLength={200} placeholder="Capture a one-line idea" aria-label="New idea" autoComplete="off" value={idea} onChange={e => setIdea(e.target.value)} />
+            <button type="submit">Add idea</button>
+          </form>
         </div>
-      </section>
-      <section className="band zone">
-        <div className="in">
-          <div className="chips" aria-label="Playlists">
-            <button type="button" className="chip" aria-pressed={!playlist} onClick={() => setPl('all')}>All projects</button>
-            {pls.map(l => (
-              <button key={l.id} type="button" className="chip" aria-pressed={playlist?.id === l.id} onClick={() => setPl(l.id)}>
-                {l.name}<small>{db.playlist_projects.filter(x => x.playlist_id === l.id).length}</small>
-              </button>
+        {ideas.length > 0 && <details className="in inbox">
+          <summary>Idea inbox: {ideas.length} waiting</summary>
+          <ul className="ideas">
+            {ideas.map(i => (
+              <li key={i.id}><span>{i.text}</span>
+                <button type="button" onClick={() => act.promote(i)}>Promote</button>
+                <button type="button" className="ghost" aria-label="Delete idea" onClick={() => confirm(`Delete the idea "${i.text}"?`) && act.deleteIdea(i.id)}>✕</button>
+              </li>
             ))}
-            <button type="button" className="ghost" onClick={async () => {
-              const n = prompt('Name for the new playlist')?.trim()
-              if (n) { const id = await act.newPlaylist(n); if (id) setPl(id) }
-            }}>+ Playlist</button>
-            {playlist && <button type="button" className="ghost" onClick={async () => {
-              if (confirm(`Delete the playlist "${playlist.name}"? The projects in it stay in your library.`) && await act.deletePlaylist(playlist.id)) setPl('all')
-            }}>Delete this playlist</button>}
-          </div>
-          <div className="inbox">
-            <h2>Idea inbox</h2>
-            <form className="addrow" onSubmit={async e => { e.preventDefault(); const t = idea.trim(); if (t && await act.addIdea(t)) setIdea('') }}>
-              <input id="idea" maxLength={200} placeholder="Capture a one-line idea" aria-label="New idea" autoComplete="off" value={idea} onChange={e => setIdea(e.target.value)} />
-              <button type="submit" className="pri">Add</button>
-            </form>
-            <ul className="ideas">
-              {ideas.map(i => (
-                <li key={i.id}><span>{i.text}</span>
-                  <button type="button" onClick={() => act.promote(i)}>Promote</button>
-                  <button type="button" className="ghost" aria-label="Delete idea" onClick={() => confirm(`Delete the idea "${i.text}"?`) && act.deleteIdea(i.id)}>✕</button>
-                </li>
-              ))}
-              {loaded && !ideas.length && <li className="muted empty-li">No ideas waiting. Type one above when it strikes.</li>}
-            </ul>
-          </div>
-        </div>
+          </ul>
+        </details>}
       </section>
       <section className="band">
         <div className="in">
@@ -95,16 +96,16 @@ export function Library({ db, loaded, view, act }: { db: Db; loaded: boolean; vi
                         <span className="ch3"><StageIcon stage={s.key} size={18} /> {s.label} <span className="n">{c.length}</span></span>
                         <span className="more">Expand</span>
                       </button>
-                      {c.map(p => <ProjectCard key={p.id} db={db} p={p} act={act} />)}
+                      {c.map(p => <ProjectCard key={p.id} db={db} p={p} act={act} onTag={setTag} />)}
                       {!c.length && <p className="muted">Nothing here yet</p>}
                     </section>) })}
                 </div>
               ) : shown.length ? <>
                 {stageInfo && <div className="stage-head"><StageIcon stage={stageInfo.key} size={24} /><h2>{stageInfo.label}</h2><span className="muted">{shown.length} project{shown.length === 1 ? '' : 's'}</span></div>}
-                <div className="grid">{shown.map(p => <ProjectCard key={p.id} db={db} p={p} act={act} />)}</div>
+                <div className="grid">{shown.map(p => <ProjectCard key={p.id} db={db} p={p} act={act} onTag={setTag} />)}</div>
               </> : stage !== 'all'
                 ? <div className="empty"><h2>No {stageInfo?.label} projects</h2><p className="muted">Pick another tab, or click All.</p></div>
-                : <div className="empty"><h2>No matches</h2><p className="muted">Try another search or playlist, or show archived projects.</p></div>}
+                : <div className="empty"><h2>No matches</h2><p className="muted">Try another search, playlist or tag.</p></div>}
             </>}
         </div>
       </section>

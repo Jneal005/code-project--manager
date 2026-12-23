@@ -4,6 +4,7 @@ import { clearConnection, configured, fromSetupScreen, supabase } from './lib/su
 import { useDb } from './lib/data'
 import { LANES, type Db, type Idea, type Lane, type Project, type RoadmapItem, type Update } from './lib/types'
 import { hasLanes, laneLabel } from './lib/util'
+import { hasTags } from './lib/tags'
 import { TodayPage } from './components/Today'
 import { Library } from './components/Library'
 import { ProjectPage } from './components/ProjectPage'
@@ -59,7 +60,8 @@ function useActions(write: ReturnType<typeof useDb>['write'], setForm: (f: FormS
       write(['projects'], () => sb.from('projects').update(touch ? { ...patch, updated_at: now() } : patch).eq('id', id)),
     saveProject: async (form: ProjectFields, state: FormState, db: Db) => {
       const lanes = hasLanes(db)
-      const { lane, focus_role, key_features, status_note, notes, ...base } = form
+      const { lane, focus_role, key_features, status_note, notes, tags, summary, ...rest } = form
+      const base = hasTags(db) ? { ...rest, tags, summary } : rest
       const old = state?.project
       const moved = lanes && (old?.lane ?? null) !== lane
       const f: Record<string, unknown> = lanes ? { ...base, lane, focus_role, key_features, status_note, notes } : { ...base }
@@ -139,6 +141,9 @@ function useActions(write: ReturnType<typeof useDb>['write'], setForm: (f: FormS
       const ok = await write(['roadmap_items'], () => sb.from('roadmap_items').insert({ project_id, title: t.title, due_date: t.due_date, is_milestone: false, priority: 2, position }))
       return ok && write(['todos'], () => sb.from('todos').delete().eq('id', t.id))
     },
+    /** Reusable tags. Projects keep their own copy of a tag's name, so removing one here changes no project. */
+    saveTag: (name: string) => write(['tags'], () => sb.from('tags').insert({ name })),
+    deleteTag: (name: string) => write(['tags'], () => sb.from('tags').delete().eq('name', name)),
     addComment: (parent_id: string, body: string) => write(['comments'], () => sb.from('comments').insert({ parent_type: 'project', parent_id, body })),
     addRoadmap: async (r: Omit<RoadmapItem, 'id' | 'status'>) => {
       const ok = await write(['roadmap_items'], () => sb.from('roadmap_items').insert(r))
@@ -175,6 +180,11 @@ function Signed({ session }: { session: Session | null }) {
   const closeForm = useCallback(() => setForm(null), [])
   const projectId = route.startsWith('p/') ? route.slice(2) : null
   const home = !projectId && !PAGES.includes(route)
+  const tagList = {
+    names: db.tags.map(t => t.name).sort((a, b) => a.localeCompare(b)),
+    save: act.saveTag,
+    remove: act.deleteTag,
+  }
   const focusReady = !missing.includes('focus_blocks')
 
   return (
@@ -189,7 +199,7 @@ function Signed({ session }: { session: Session | null }) {
         : route === 'library' || route === 'board' ? <Library db={db} loaded={loaded} view={route === 'board' ? 'board' : 'grid'} act={act} />
         : route === 'today' ? <TodayPage db={db} loaded={loaded} focusReady={focusReady} todosReady={!missing.includes('todos')} act={act} />
         : null}
-      <ProjectForm state={form} lanes={hasLanes(db)} onClose={closeForm} onSave={async f => {
+      <ProjectForm state={form} lanes={hasLanes(db)} tags={hasTags(db) ? tagList : null} onClose={closeForm} onSave={async f => {
         const ok = await act.saveProject(f, form, db)
         if (ok) await act.refresh(['playlists', 'playlist_projects'])
         return ok

@@ -33,6 +33,7 @@ export function buildContext(db: Db, focusId: string | null, now = new Date()) {
     ...(lanesReady ? { lane: p.lane ?? null, lane_position: p.lane_position ?? null, lane_order_suggested: !!p.lane_suggested, focus_role: p.focus_role ?? null } : {}),
     description: cut(p.description, 200),
     status_note: cut(p.status_note, 200),
+    ...(p.tags?.length ? { tags: p.tags } : {}),
   })
   const full = (p: Project) => {
     const items = db.roadmap_items.filter(r => r.project_id === p.id).sort((a, b) => a.position - b.position)
@@ -78,17 +79,31 @@ export class AssistantError extends Error {
 /** The server gives up after about 50 seconds; this is the browser's backstop. */
 const CLIENT_TIMEOUT_MS = 70000
 
-export async function askAssistant(messages: ChatMessage[], context: string): Promise<AssistantReply> {
+async function post<T>(body: object): Promise<T> {
   let res: Response
   try {
-    res = await fetch('/api/assistant', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages, context }),
+    res = await fetch('/api/assistant', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
       signal: AbortSignal.timeout(CLIENT_TIMEOUT_MS) })
   } catch (e) {
     if ((e as Error)?.name === 'TimeoutError') throw new AssistantError(504, 'No answer came back in time. The free AI may be busy. Try again in a minute.')
     throw new AssistantError(0, 'Could not reach the assistant. Check your connection.')
   }
-  const data = await res.json().catch(() => null) as (AssistantReply & { error?: string }) | null
+  const data = await res.json().catch(() => null) as (T & { error?: string }) | null
   if (!res.ok || !data) throw new AssistantError(res.status, data?.error || (res.status === 404 ? 'The assistant server is not deployed yet.'
     : res.status === 504 ? 'No answer came back in time. The free AI may be busy. Try again in a minute.' : `The assistant failed (${res.status}).`))
+  return data
+}
+
+export async function askAssistant(messages: ChatMessage[], context: string): Promise<AssistantReply> {
+  const data = await post<Partial<AssistantReply>>({ messages, context })
   return { reply: data.reply ?? '', suggestions: Array.isArray(data.suggestions) ? data.suggestions : [] }
+}
+
+export interface Summary { summary: string; tags: string[] }
+
+/** A one-line version of a project description, plus tag ideas. */
+export async function summarize(name: string, text: string, tags: string[]): Promise<Summary> {
+  const data = await post<Partial<Summary>>({ summarize: { name, text, tags } })
+  if (!data.summary) throw new AssistantError(502, 'No summary came back. Try again.')
+  return { summary: data.summary, tags: Array.isArray(data.tags) ? data.tags : [] }
 }
