@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { LANES, ROLES, STAGES, type Lane, type Project, type Role, type Stage } from '../lib/types'
+import type { deleteEffects } from '../lib/util'
 import { Modal } from './Modal'
 import { Summarize } from './Summarize'
 import { TagInput, type TagList } from './TagInput'
@@ -14,12 +15,25 @@ export type ProjectFields = {
 }
 const blank: ProjectFields = { name: '', description: '', stage: 'idea', where_left_off: '', lane: null, focus_role: null, key_features: '', status_note: '', notes: '', tags: [], summary: '' }
 
-export function ProjectForm({ state, lanes, tags, onClose, onSave }: { state: FormState; lanes: boolean; /** Reusable tags, or null before migration 0009. */ tags: TagList | null; onClose: () => void; onSave: (f: ProjectFields) => Promise<boolean> }) {
+type Props = {
+  state: FormState; lanes: boolean
+  /** Reusable tags, or null before migration 0009. */
+  tags: TagList | null
+  /** What deleting the project being edited would remove and keep. Null until everything has loaded, so the list is never short. */
+  effects: ReturnType<typeof deleteEffects> | null
+  onClose: () => void; onSave: (f: ProjectFields) => Promise<boolean>
+  onDelete: (p: Project) => Promise<boolean>; onArchive: (p: Project) => Promise<boolean>
+}
+
+export function ProjectForm({ state, lanes, tags, effects, onClose, onSave, onDelete, onArchive }: Props) {
   const [f, setF] = useState<ProjectFields>(blank)
   const [busy, setBusy] = useState(false)
   const [ideas, setIdeas] = useState<string[]>([])
   const [opened, setOpened] = useState(0)
+  const [asking, setAsking] = useState(false)
+  const [failed, setFailed] = useState(false)
   useEffect(() => {
+    setAsking(false); setFailed(false)
     if (!state) return
     setIdeas([]); setOpened(n => n + 1)
     const p = state.project
@@ -27,6 +41,15 @@ export function ProjectForm({ state, lanes, tags, onClose, onSave }: { state: Fo
         key_features: p.key_features ?? '', status_note: p.status_note ?? '', notes: p.notes ?? '', tags: p.tags ?? [], summary: p.summary ?? '' }
       : { ...blank, name: (state.ideaText ?? '').slice(0, 80), stage: state.ideaId ? 'planning' : 'idea' })
   }, [state])
+  const project = state?.project
+  const run = async (fn: (p: Project) => Promise<boolean>) => {
+    if (!project) return
+    setBusy(true); setFailed(false)
+    const ok = await fn(project)
+    setBusy(false)
+    if (ok) onClose()
+    else setFailed(true)
+  }
   const title = state?.project ? 'Edit project' : state?.ideaId ? 'Promote idea to project' : 'New project'
   return (
     <Modal open={!!state} onClose={onClose} title={title}>
@@ -73,7 +96,25 @@ export function ProjectForm({ state, lanes, tags, onClose, onSave }: { state: Fo
           <div><label htmlFor="f-notes">Notes (optional)</label><textarea id="f-notes" value={f.notes} onChange={e => setF({ ...f, notes: e.target.value })} /></div>
         </>}
         <div><label htmlFor="f-wlo">Where I left off (optional)</label><textarea id="f-wlo" value={f.where_left_off} onChange={e => setF({ ...f, where_left_off: e.target.value })} /></div>
-        <div className="dacts"><button type="button" onClick={onClose}>Cancel</button><button type="submit" className="pri" disabled={busy}>Save</button></div>
+        {asking && project ? (
+          <div className="delbox" role="group" aria-labelledby="del-q">
+            <p id="del-q"><b>Delete “{project.name}” for good?</b></p>
+            <p>{effects?.lost.length ? `This also deletes its ${effects.lost.join(', ')}. ` : ''}You can’t undo this.</p>
+            {effects?.kept.map(k => <p key={k}>{k}</p>)}
+            {!project.archived && <p>To hide it and keep everything, archive it instead.</p>}
+            {failed && <p className="delfail" role="alert">That didn’t work, and the project is still here. Please try again.</p>}
+            <div className="dacts">
+              <button type="button" autoFocus disabled={busy} onClick={() => setAsking(false)}>Keep it</button>
+              {!project.archived && <button type="button" disabled={busy} onClick={() => run(onArchive)}>Archive instead</button>}
+              <button type="button" className="del" disabled={busy} onClick={() => run(onDelete)}>Delete for good</button>
+            </div>
+          </div>
+        ) : (
+          <div className="dacts">
+            {project && effects && <button type="button" className="ghost delask" disabled={busy} onClick={() => setAsking(true)}>Delete project</button>}
+            <button type="button" onClick={onClose}>Cancel</button><button type="submit" className="pri" disabled={busy}>Save</button>
+          </div>
+        )}
       </form>
     </Modal>
   )

@@ -28,6 +28,23 @@ export const featureList = (p: Project) => (p.key_features ?? '').split('\n').ma
 /** True once migration 0003 has run (rows carry the lane column). */
 export const hasLanes = (db: Db) => db.projects.some(p => 'lane' in p)
 
+/** What deleting a project takes with it, and what stays, from the rows that exist now. */
+export function deleteEffects(db: Db, id: string) {
+  const n = (rows: { project_id: string | null }[]) => rows.filter(r => r.project_id === id).length
+  const counts: [number, string][] = [
+    [n(db.roadmap_items), 'roadmap step'], [n(db.updates), 'update'], [n(db.problems), 'problem'],
+    [db.comments.filter(c => c.parent_type === 'project' && c.parent_id === id).length, 'comment'], [n(db.focus_blocks), 'focus block'],
+  ]
+  const todos = n(db.todos)
+  return {
+    lost: counts.filter(([c]) => c).map(([c, w]) => plural(c, w)),
+    kept: [
+      ...(todos ? [`${plural(todos, 'linked to-do')} will stay on your To-do page.`] : []),
+      ...(db.ideas.some(i => i.promoted_project_id === id) ? ['The idea it came from goes back to your idea inbox.'] : []),
+    ],
+  }
+}
+
 /** Everything on a card comes from real rows: nothing is typed in by hand. */
 export function stats(db: Db, p: Project) {
   const ms = db.roadmap_items.filter(r => r.project_id === p.id && r.is_milestone)
