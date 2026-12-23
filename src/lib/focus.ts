@@ -32,6 +32,14 @@ export function barBlock(blocks: FocusBlock[], now: number): { block: FocusBlock
   return soon ? { block: soon, state: 'upcoming' } : null
 }
 
+/** The next time the block's own clock times come around, same length. A missed 5pm block moves to the next 5pm. */
+export function nextSlot(b: FocusBlock, now: number): { from: Date; to: Date } {
+  const from = new Date(now), was = new Date(b.starts_at)
+  from.setHours(was.getHours(), was.getMinutes(), 0, 0)
+  if (+from <= now) from.setDate(from.getDate() + 1)
+  return { from, to: new Date(+from + Math.max(MIN, end(b) - start(b))) }
+}
+
 /** Planned blocks that share time with [from, to). Back-to-back blocks don't count. */
 export const overlaps = (blocks: FocusBlock[], from: number, to: number, ignoreId?: string) =>
   blocks.filter(b => b.id !== ignoreId && b.status === 'planned' && start(b) < to && end(b) > from)

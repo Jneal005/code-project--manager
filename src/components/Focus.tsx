@@ -16,8 +16,9 @@ export function useEditor(db: Db, act: Actions) {
   const [draft, setDraft] = useState<FocusDraft | null>(null)
   const close = () => setDraft(null)
   const modal = (
-    <Modal open={!!draft} onClose={close} title={draft?.block ? 'Edit focus block' : draft?.startNow ? 'Start focusing' : 'Plan a focus block'}>
-      {draft && <FocusForm db={db} draft={draft} onClose={close} onSave={f => act.saveBlock(f, draft.block)} />}
+    <Modal open={!!draft} onClose={close} title={draft?.reschedule ? 'Reschedule focus block' : draft?.block ? 'Edit focus block' : draft?.startNow ? 'Start focusing' : 'Plan a focus block'}>
+      {draft && <FocusForm db={db} draft={draft} onClose={close} onSave={f => act.saveBlock(f, draft.block)}
+        onSkip={draft.reschedule && draft.block?.status === 'planned' ? () => act.finishBlock(draft.block!, 'skipped') : undefined} />}
     </Modal>
   )
   return { setDraft, modal }
@@ -38,7 +39,7 @@ export function FocusPage({ db, ready, todosReady, loaded, act }: Props & { todo
   const days = [...new Set([todayKey, ...ahead.map(keyOf)])].sort()
   const planned = blocks.filter(b => keyOf(b) === todayKey && b.status !== 'skipped').reduce((n, b) => n + end(b) - start(b), 0)
   const list = (bs: FocusBlock[], date = false) => (
-    <ul className="fblocks">{bs.map(b => <Block key={b.id} b={b} db={db} now={now} date={date} act={act} onEdit={() => setDraft({ block: b })} />)}</ul>
+    <ul className="fblocks">{bs.map(b => <Block key={b.id} b={b} db={db} now={now} date={date} act={act} onEdit={() => setDraft({ block: b })} onReschedule={() => setDraft({ block: b, reschedule: true })} />)}</ul>
   )
 
   return (
@@ -87,7 +88,7 @@ export function ProjectFocus({ db, ready, act, projectId }: Props & { projectId:
   return (
     <section className="roadmap">
       <div className="rm-head"><h3>Focus time</h3><span className="muted">{done ? `${span(done)} done so far` : 'No finished blocks yet'}</span></div>
-      {open.length > 0 && <ul className="fblocks">{open.map(b => <Block key={b.id} b={b} db={db} now={now} date hideProject act={act} onEdit={() => setDraft({ block: b })} />)}</ul>}
+      {open.length > 0 && <ul className="fblocks">{open.map(b => <Block key={b.id} b={b} db={db} now={now} date hideProject act={act} onEdit={() => setDraft({ block: b })} onReschedule={() => setDraft({ block: b, reschedule: true })} />)}</ul>}
       <div className="row">
         <button type="button" onClick={() => setDraft({ projectId })}>+ Plan a block</button>
         <button type="button" className="ghost" onClick={() => setDraft({ projectId, startNow: true })}>Start now</button>
@@ -97,7 +98,7 @@ export function ProjectFocus({ db, ready, act, projectId }: Props & { projectId:
   )
 }
 
-export function Block({ b, db, now, date, hideProject, act, onEdit }: { b: FocusBlock; db: Db; now: number; date?: boolean; hideProject?: boolean; act: Actions; onEdit: () => void }) {
+export function Block({ b, db, now, date, hideProject, act, onEdit, onReschedule }: { b: FocusBlock; db: Db; now: number; date?: boolean; hideProject?: boolean; act: Actions; onEdit: () => void; onReschedule: () => void }) {
   const s = blockState(b, now)
   const name = db.projects.find(p => p.id === b.project_id)?.name ?? 'Project'
   return (
@@ -118,8 +119,9 @@ export function Block({ b, db, now, date, hideProject, act, onEdit }: { b: Focus
         {s === 'live' && <button type="button" onClick={() => act.finishBlock(b, 'done')}>Finish early</button>}
         {s === 'ended' && <>
           <button type="button" className="pri" onClick={() => act.finishBlock(b, 'done')}>Done</button>
-          <button type="button" onClick={() => act.finishBlock(b, 'skipped')}>Skipped</button>
+          <button type="button" onClick={onReschedule}>No, reschedule</button>
         </>}
+        {s === 'skipped' && <button type="button" onClick={onReschedule}>Reschedule</button>}
         <button type="button" className="ghost" onClick={onEdit}>Edit</button>
         <button type="button" className="ghost" aria-label={`Delete focus block for ${name}`} onClick={() => confirm('Delete this focus block?') && act.deleteBlock(b.id)}>✕</button>
       </div>

@@ -1,4 +1,4 @@
-import { barBlock, hasAlerts, blockState, clock, dateKey, dayLabel, focusedMs, overlaps, span, timeKey, toRange, weekStart } from '../src/lib/focus'
+import { barBlock, hasAlerts, blockState, clock, dateKey, dayLabel, focusedMs, nextSlot, overlaps, span, timeKey, toRange, weekStart } from '../src/lib/focus'
 import type { FocusBlock } from '../src/lib/types'
 
 const at = (h: number, m = 0, d = 22) => new Date(2026, 11, d, h, m)
@@ -24,6 +24,11 @@ eq(barBlock([b], +at(9, 0, 23)), null, 'stops asking in the bar after 12 hours')
 eq(overlaps([b], +at(18), +at(19)).length, 0, 'back to back is fine')
 eq(overlaps([b], +at(17, 30), +at(19)).length, 1, 'overlap found')
 eq(overlaps([b], +at(17, 30), +at(19), 'a').length, 0, 'ignores itself when editing')
+
+const same = nextSlot(b, +at(15, 52, 23)), next = nextSlot(b, +at(18, 5))
+eq(+same.from, +at(17, 0, 23), 'reschedule: later today when that time is still ahead'); eq(+same.to, +at(18, 0, 23), 'reschedule keeps the length')
+eq(+next.from, +at(17, 0, 23), 'reschedule: tomorrow when that time has passed')
+eq(+nextSlot(mk('n', at(23), at(1, 0, 23)), +at(2, 0, 23)).to, +at(1, 0, 24), 'reschedule past midnight')
 
 const r = toRange('2026-12-22', '17:00', '18:00')!
 eq(+r.from, +at(17), 'range start is local time'); eq(+r.to, +at(18), 'range end')

@@ -52,7 +52,7 @@ export function TodayPage({ db, loaded, focusReady, todosReady, act }: { db: Db;
         <div className="hm-cols">
           <section aria-labelledby="hm-focus">
             <div className="hm-h"><h3 id="hm-focus">Focus today</h3><a href="#focus">{focusReady ? 'All focus blocks' : 'Set up focus blocks'}</a></div>
-            {blocks.length ? <ul className="fblocks">{blocks.map(b => <Block key={b.id} b={b} db={db} now={now} act={act} onEdit={() => setDraft({ block: b })} />)}</ul>
+            {blocks.length ? <ul className="fblocks">{blocks.map(b => <Block key={b.id} b={b} db={db} now={now} act={act} onEdit={() => setDraft({ block: b })} onReschedule={() => setDraft({ block: b, reschedule: true })} />)}</ul>
               : <p className="muted">{focusReady ? 'Nothing planned today. Plan a block to set time aside for a project.' : 'Focus blocks are not set up yet.'}</p>}
           </section>
           <section aria-labelledby="hm-todo">

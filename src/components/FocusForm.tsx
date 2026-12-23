@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import type { Db, FocusBlock } from '../lib/types'
-import { ALERTS, MIN, dateKey, hasAlerts, overlaps, span, timeKey, timeRange, toRange } from '../lib/focus'
+import { ALERTS, MIN, dateKey, hasAlerts, nextSlot, overlaps, span, timeKey, timeRange, toRange } from '../lib/focus'
 import { ordered } from '../lib/roadmap'
 
-export type FocusDraft = { block?: FocusBlock; projectId?: string; startNow?: boolean }
-export type FocusFields = Pick<FocusBlock, 'project_id' | 'task' | 'starts_at' | 'ends_at' | 'alert_minutes'>
+/** reschedule: the block was missed, so suggest a new time for it. */
+export type FocusDraft = { block?: FocusBlock; projectId?: string; startNow?: boolean; reschedule?: boolean }
+export type FocusFields = Pick<FocusBlock, 'project_id' | 'task' | 'starts_at' | 'ends_at' | 'alert_minutes'> & { status?: FocusBlock['status'] }
 
 const LENGTHS = [25, 50, 60, 90]
 
@@ -14,9 +15,10 @@ function lastAlert() {
   try { const v = localStorage.getItem(LAST_ALERT); return v === null ? 10 : Number(v) } catch { return 10 }
 }
 
-function initial({ block, projectId, startNow }: FocusDraft) {
+function initial({ block, projectId, startNow, reschedule }: FocusDraft) {
   let from: Date, to: Date
-  if (block) { from = new Date(block.starts_at); to = new Date(block.ends_at) }
+  if (block && reschedule) ({ from, to } = nextSlot(block, Date.now()))
+  else if (block) { from = new Date(block.starts_at); to = new Date(block.ends_at) }
   else {
     from = new Date(); from.setSeconds(0, 0)
     if (!startNow) from.setHours(from.getHours() + 1, 0)
@@ -26,7 +28,7 @@ function initial({ block, projectId, startNow }: FocusDraft) {
 }
 
 /** Mount it fresh for each block (the parent sets a key), so it always opens with the right values. */
-export function FocusForm({ db, draft, onSave, onClose }: { db: Db; draft: FocusDraft; onSave: (f: FocusFields) => Promise<boolean>; onClose: () => void }) {
+export function FocusForm({ db, draft, onSave, onSkip, onClose }: { db: Db; draft: FocusDraft; onSave: (f: FocusFields) => Promise<boolean>; onSkip?: () => Promise<boolean>; onClose: () => void }) {
   const [f, setF] = useState(() => initial(draft))
   const [busy, setBusy] = useState(false)
   const projects = db.projects.filter(p => !p.archived || p.id === f.project).sort((a, b) => a.name.localeCompare(b.name))
@@ -50,7 +52,7 @@ export function FocusForm({ db, draft, onSave, onClose }: { db: Db; draft: Focus
       // Keep the exact seconds of an untouched time, such as a block that was started early.
       const keep = (iso: string | undefined, d: Date) => iso && Math.floor(Date.parse(iso) / MIN) * MIN === +d ? iso : d.toISOString()
       setBusy(true)
-      const ok = await onSave({ project_id: f.project, task: f.task.trim(), starts_at: keep(draft.block?.starts_at, range.from), ends_at: keep(draft.block?.ends_at, range.to), ...(alerts && { alert_minutes: f.alert || null }) })
+      const ok = await onSave({ project_id: f.project, task: f.task.trim(), starts_at: keep(draft.block?.starts_at, range.from), ends_at: keep(draft.block?.ends_at, range.to), ...(draft.reschedule && { status: 'planned' }), ...(alerts && { alert_minutes: f.alert || null }) })
       setBusy(false)
       if (ok) onClose()
     }}>
@@ -84,7 +86,11 @@ export function FocusForm({ db, draft, onSave, onClose }: { db: Db; draft: Focus
         </select></div>}
       {range && <p className="muted" aria-live="polite">{span(length)} long{dateKey(range.from) === dateKey(range.to) ? '' : ', ends the next day'}.</p>}
       {clash.length > 0 && <p className="warn" role="status">Overlaps with {db.projects.find(p => p.id === clash[0].project_id)?.name ?? 'another block'}, {timeRange(clash[0])}. You can still save it.</p>}
-      <div className="dacts"><button type="button" onClick={onClose}>Cancel</button><button type="submit" className="pri" disabled={busy}>Save</button></div>
+      <div className="dacts">
+        {onSkip && <button type="button" className="ghost" disabled={busy} onClick={async () => { setBusy(true); const ok = await onSkip(); setBusy(false); if (ok) onClose() }}>Skip it instead</button>}
+        <button type="button" onClick={onClose}>Cancel</button>
+        <button type="submit" className="pri" disabled={busy}>{draft.reschedule ? 'Reschedule' : 'Save'}</button>
+      </div>
     </form>
   )
 }
