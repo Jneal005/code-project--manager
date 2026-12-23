@@ -4,10 +4,10 @@ import './start.css'
 import type { Actions } from '../App'
 import type { Db } from '../lib/types'
 import { priorityLabel } from '../lib/roadmap'
-import { fmtDate, toDate } from '../lib/util'
-import { AssistantError, askAssistant, buildContext, type ChatMessage, type Suggestion } from '../lib/assistant'
+import { fmtDate, stageLabel, toDate } from '../lib/util'
+import { AssistantError, askAssistant, buildContext, type ChatMessage, type NewProject, type Suggestion } from '../lib/assistant'
 
-interface Turn extends ChatMessage { suggestions?: Suggestion[]; added?: boolean[] }
+interface Turn extends ChatMessage { suggestions?: Suggestion[]; added?: boolean[]; newProjects?: NewProject[]; projAdded?: boolean[] }
 
 const HOME_STARTERS = ['What should I work on today?', 'What is the best next step for my main project?', 'Which project has the most momentum?']
 const STARTERS = ['What should I work on today?', 'What is the best next step for this project?', 'Which project has the most momentum?']
@@ -51,9 +51,11 @@ export function Assistant({ db, loaded, home, projectId, act }: { db: Db; loaded
     try {
       // Suggestions are folded into the text the AI sees, so it remembers what it proposed.
       const history: ChatMessage[] = next.map(m => ({ role: m.role, content: m.content + (m.suggestions?.length
-        ? '\n\n[Suggested steps: ' + m.suggestions.map((s, i) => `"${s.title}" for ${nameOf(s.project_id)}${m.added?.[i] ? ' (J added it)' : ''}`).join('; ') + ']' : '') }))
+        ? '\n\n[Suggested steps: ' + m.suggestions.map((s, i) => `"${s.title}" for ${nameOf(s.project_id)}${m.added?.[i] ? ' (J added it)' : ''}`).join('; ') + ']' : '')
+        + (m.newProjects?.length ? '\n\n[Proposed new projects: ' + m.newProjects.map((p, i) => `"${p.name}"${m.projAdded?.[i] ? ' (J added it)' : ' (not added yet)'}`).join('; ') + ']' : '') }))
       const r = await askAssistant(history, buildContext(db, focus || null))
-      setTurns([...next, { role: 'assistant', content: r.reply, suggestions: r.suggestions, added: r.suggestions.map(() => false) }])
+      setTurns([...next, { role: 'assistant', content: r.reply, suggestions: r.suggestions, added: r.suggestions.map(() => false),
+        newProjects: r.newProjects, projAdded: r.newProjects.map(() => false) }])
     } catch (e) {
       const ae = e as AssistantError
       setErr(ae.message || 'Something went wrong.')
@@ -68,6 +70,16 @@ export function Assistant({ db, loaded, home, projectId, act }: { db: Db; loaded
     const position = mine.length ? Math.max(...mine.map(r => r.position)) + 1 : 0
     const ok = await act.addRoadmap({ project_id: s.project_id, title: s.title.slice(0, 140), is_milestone: s.is_milestone, priority: s.priority, due_date: s.due_date, position })
     if (ok) setTurns(ts => ts.map((t, i) => i === ti ? { ...t, added: t.added!.map((a, j) => j === si ? true : a) } : t))
+  }
+
+  const findByName = (name: string) => db.projects.find(p => p.name.trim().toLowerCase() === name.trim().toLowerCase())
+
+  async function addProject(ti: number, pi: number) {
+    const np = turns[ti].newProjects![pi]
+    if (findByName(np.name)) { setTurns(ts => ts.map((t, i) => i === ti ? { ...t, projAdded: t.projAdded!.map((a, j) => j === pi ? true : a) } : t)); return }
+    const ok = await act.saveProject({ name: np.name, description: np.description, stage: np.stage, where_left_off: '', lane: null, focus_role: null,
+      key_features: '', status_note: '', notes: '', tags: [], summary: '' }, null, db)
+    if (ok) setTurns(ts => ts.map((t, i) => i === ti ? { ...t, projAdded: t.projAdded!.map((a, j) => j === pi ? true : a) } : t))
   }
 
   // Shared by both layouts.
@@ -87,6 +99,19 @@ export function Assistant({ db, loaded, home, projectId, act }: { db: Db; loaded
               : <button type="button" className="pri" onClick={() => add(ti, si)}>Add to roadmap</button>}
           </div>
         ))}
+        {t.newProjects?.map((np, pi) => {
+          const made = t.projAdded?.[pi] ? findByName(np.name) : undefined
+          return (
+            <div key={'np' + pi} className="ai-sug">
+              <div className="ai-sug-title">New project: {np.name}</div>
+              <div className="ai-sug-meta muted">{stageLabel(np.stage)}{np.description ? ` · ${np.description}` : ' · no description yet'}</div>
+              {np.why && <div className="ai-sug-why">{np.why}</div>}
+              {t.projAdded?.[pi]
+                ? <span className="ai-added">✓ Added to your library{made && <> · <a href={'#p/' + made.id}>Open it</a></>}</span>
+                : <button type="button" className="pri" onClick={() => addProject(ti, pi)}>Add project</button>}
+            </div>
+          )
+        })}
       </div>
     ))}
     {busy && <div className="ai-msg assistant"><div className="ai-bubble muted">{slow ? "Still thinking. The free AI can take up to a minute when it's busy…" : "Thinking…"}</div></div>}

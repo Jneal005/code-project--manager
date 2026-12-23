@@ -32,7 +32,8 @@ const LIMIT_PER_DAY = 300
 
 export interface ChatMessage { role: 'user' | 'assistant'; content: string }
 export interface Suggestion { project_id: string; title: string; is_milestone: boolean; priority: number; due_date: string | null; why: string }
-export interface AssistantReply { reply: string; suggestions: Suggestion[]; debug?: { model: string; attempts: Attempt[] } }
+export interface NewProject { name: string; description: string; stage: string; why: string }
+export interface AssistantReply { reply: string; suggestions: Suggestion[]; new_projects: NewProject[]; debug?: { model: string; attempts: Attempt[] } }
 
 const SYSTEM = `You are the assistant inside J's "Code Project Management" app, a hub for J's software projects.
 You talk with J about their projects: where each one stands, what to build next, how best to approach it, and what is blocking it.
@@ -49,6 +50,12 @@ When a concrete next step would help, put it in "suggestions" so J can add it to
 - Suggest at most 5, and none when J is just chatting or asking a question that does not need new steps.
 Nothing is added until J taps "Add to roadmap", so present suggestions as proposals.
 
+You can also propose NEW projects for J's library. When J asks to add, create or start a project, or describes a new idea they want to track, put it in "new_projects":
+- name: short, in J's words. description: one or two sentences, only from what J said (blank if J gave no details; never invent features). stage: usually "idea". why: one short sentence.
+- Never propose a project whose name already exists in the data (ignore case); say it already exists instead.
+- At most 3, and none unless J wants a new project.
+J adds it by tapping "Add project", so never say you can't add projects: say you've set it up for J to add with one tap. After it is added, it appears in the data and you can suggest roadmap steps for it.
+
 Priority lanes (when "lanes_set_up" is true): every project can sit in a lane: now, next, later, parked or dropped. Projects are listed most important first.
 J's rule is one of each in the Now lane: one "main" project (most of J's time), one "side" project (smaller sessions), and one "background" project (a little each week, no deadline).
 - "What should I work on today?": pick from the Now lane. Lead with the main project unless it is blocked; offer the side project as the second option and mention the background project only as a light touch. Inside a project, rank steps by deadlines (overdue and soonest due), momentum (steps in progress, recent updates, upcoming focus blocks), and blockers (open problems). Say why in one line each.
@@ -61,10 +68,12 @@ If "lanes_set_up" is false, rank all projects by deadlines, momentum and blocker
 Use J's own words in status_note, key_features and notes; they are the best record of where each project stands.
 Write "reply" in plain, friendly sentences. J is learning, so explain briefly when it helps. Keep it short: a few sentences or a short list.`
 
+const STAGE_KEYS = ['idea', 'planning', 'building', 'testing', 'launch', 'public']
+
 const OUTPUT_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['reply', 'suggestions'],
+  required: ['reply', 'suggestions', 'new_projects'],
   properties: {
     reply: { type: 'string', description: 'What to say to J.' },
     suggestions: {
@@ -83,8 +92,22 @@ const OUTPUT_SCHEMA = {
         },
       },
     },
+    new_projects: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['name', 'description', 'stage', 'why'],
+        properties: {
+          name: { type: 'string' },
+          description: { type: 'string' },
+          stage: { type: 'string', enum: STAGE_KEYS },
+          why: { type: 'string' },
+        },
+      },
+    },
   },
-} as const
+}
 
 export class HttpError extends Error {
   status: number
@@ -132,6 +155,27 @@ export function cleanSuggestions(raw: unknown, projectIds: Set<string>): Suggest
     return [{ project_id: r.project_id, title: r.title.trim().slice(0, 200), is_milestone: r.is_milestone === true,
       priority: [0, 1, 2, 3].includes(pr) ? pr : 2, due_date: due, why: typeof r.why === 'string' ? r.why.trim() : '' }]
   }).slice(0, 5)
+}
+
+/** Keeps well-formed new-project proposals whose name is not already taken. */
+export function cleanNewProjects(raw: unknown, existingNames: Set<string>): NewProject[] {
+  if (!Array.isArray(raw)) return []
+  const seen = new Set(existingNames)
+  return raw.flatMap(x => {
+    const r = x as Record<string, unknown>
+    const name = typeof r.name === 'string' ? r.name.trim().slice(0, 80) : ''
+    if (!name || seen.has(name.toLowerCase())) return []
+    seen.add(name.toLowerCase())
+    return [{ name, description: typeof r.description === 'string' ? r.description.trim().slice(0, 500) : '',
+      stage: STAGE_KEYS.includes(r.stage as string) ? r.stage as string : 'idea', why: typeof r.why === 'string' ? r.why.trim() : '' }]
+  }).slice(0, 3)
+}
+
+function projectNamesIn(context: string) {
+  try {
+    const data = JSON.parse(context) as { projects?: { name?: unknown }[] }
+    return new Set((data.projects ?? []).map(p => p.name).filter((x): x is string => typeof x === 'string').map(n => n.trim().toLowerCase()))
+  } catch { return new Set<string>() }
 }
 
 function projectIdsIn(context: string) {
@@ -206,11 +250,12 @@ export async function ask(ai: GoogleGenAI, messages: ChatMessage[], context: str
   console.log('Gemini answered', JSON.stringify(attempts))
   const debug = { model, attempts }
   const text = res.text ?? ''
-  let parsed: { reply?: unknown; suggestions?: unknown }
+  let parsed: { reply?: unknown; suggestions?: unknown; new_projects?: unknown }
   try { parsed = JSON.parse(text) } catch {
-    return { reply: text ? 'My answer came back garbled. Try asking again.' : "Sorry, I couldn't answer that one. Try asking another way.", suggestions: [], debug }
+    return { reply: text ? 'My answer came back garbled. Try asking again.' : "Sorry, I couldn't answer that one. Try asking another way.", suggestions: [], new_projects: [], debug }
   }
-  return { reply: typeof parsed.reply === 'string' ? parsed.reply : '', suggestions: cleanSuggestions(parsed.suggestions, projectIdsIn(context)), debug }
+  return { reply: typeof parsed.reply === 'string' ? parsed.reply : '', suggestions: cleanSuggestions(parsed.suggestions, projectIdsIn(context)),
+    new_projects: cleanNewProjects(parsed.new_projects, projectNamesIn(context)), debug }
 }
 
 const SUMMARY_SYSTEM = `You shorten software project descriptions for small cards.
