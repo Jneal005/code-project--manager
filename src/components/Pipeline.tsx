@@ -1,7 +1,7 @@
 import { STAGES, type Stage } from '../lib/types'
 import { StageIcon } from './StageIcon'
 
-/** Cards show icons only (name in the tooltip); the project page shows icon + name. */
+/** The stage buttons on the project page. Cards show the stage in their bottom row instead. */
 export function Pipeline({ stage, big, onSet }: { stage: Stage; big?: boolean; onSet: (s: Stage) => void }) {
   const cur = STAGES.findIndex(s => s.key === stage)
   return (

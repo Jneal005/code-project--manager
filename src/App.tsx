@@ -4,6 +4,7 @@ import { clearConnection, configured, fromSetupScreen, supabase } from './lib/su
 import { useDb } from './lib/data'
 import { LANES, type Db, type Idea, type Lane, type Project, type RoadmapItem, type Update } from './lib/types'
 import { hasLanes, laneLabel } from './lib/util'
+import { allTags, hasTags } from './lib/tags'
 import { TodayPage } from './components/Today'
 import { Library } from './components/Library'
 import { ProjectPage } from './components/ProjectPage'
@@ -59,7 +60,8 @@ function useActions(write: ReturnType<typeof useDb>['write'], setForm: (f: FormS
       write(['projects'], () => sb.from('projects').update(touch ? { ...patch, updated_at: now() } : patch).eq('id', id)),
     saveProject: async (form: ProjectFields, state: FormState, db: Db) => {
       const lanes = hasLanes(db)
-      const { lane, focus_role, key_features, status_note, notes, ...base } = form
+      const { lane, focus_role, key_features, status_note, notes, tags, summary, ...rest } = form
+      const base = hasTags(db) ? { ...rest, tags, summary } : rest
       const old = state?.project
       const moved = lanes && (old?.lane ?? null) !== lane
       const f: Record<string, unknown> = lanes ? { ...base, lane, focus_role, key_features, status_note, notes } : { ...base }
@@ -189,7 +191,7 @@ function Signed({ session }: { session: Session | null }) {
         : route === 'library' || route === 'board' ? <Library db={db} loaded={loaded} view={route === 'board' ? 'board' : 'grid'} act={act} />
         : route === 'today' ? <TodayPage db={db} loaded={loaded} focusReady={focusReady} todosReady={!missing.includes('todos')} act={act} />
         : null}
-      <ProjectForm state={form} lanes={hasLanes(db)} onClose={closeForm} onSave={async f => {
+      <ProjectForm state={form} lanes={hasLanes(db)} tags={hasTags(db) ? allTags(db) : null} onClose={closeForm} onSave={async f => {
         const ok = await act.saveProject(f, form, db)
         if (ok) await act.refresh(['playlists', 'playlist_projects'])
         return ok

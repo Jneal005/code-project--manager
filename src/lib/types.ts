@@ -32,6 +32,8 @@ export interface Project {
   // Added in migration 0003. Missing (undefined) until that migration has run.
   lane?: Lane | null; lane_position?: number | null; lane_suggested?: boolean; focus_role?: Role | null
   key_features?: string; status_note?: string; notes?: string
+  // Added in migration 0009. `summary` is the short text for cards; `description` stays complete.
+  tags?: string[]; summary?: string
 }
 export interface Playlist { id: string; name: string; description: string; created_at: string }
 export interface PlaylistProject { playlist_id: string; project_id: string; position: number }

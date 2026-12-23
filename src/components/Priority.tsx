@@ -2,7 +2,7 @@ import { ArrowDown, ArrowUp } from 'lucide-react'
 import type { Actions } from '../App'
 import { LANES, type Db, type Lane, type Project } from '../lib/types'
 import { nextStep } from '../lib/roadmap'
-import { hasLanes, roleLabel, stageLabel, stats } from '../lib/util'
+import { cardText, hasLanes, roleLabel, stageLabel, stats } from '../lib/util'
 import { SetupPanel } from './SetupPanel'
 import './priority.css'
 
@@ -78,7 +78,7 @@ function Row({ p, n, db, act, up, down }: { p: Project; n?: number; db: Db; act:
           <span className="tag">{stageLabel(p.stage)}</span>
           {p.lane_suggested && <span className="tag" title="Suggested order, not confirmed yet">suggested</span>}
         </div>
-        {p.description && <p className="desc">{p.description}</p>}
+        {cardText(p) && <p className="desc clamp">{cardText(p)}</p>}
         <p className="status">
           {nx ? <><b>Next:</b> {nx.item.title}</> : <span className="muted">No next step yet</span>}
           {' · '}{s.total ? `${s.pct}% (${s.done}/${s.total} milestones)` : s.measured ? '0%' : 'Progress not set yet'}

@@ -62,8 +62,13 @@ Never reset data: change the schema with a new migration file that keeps existin
 5. Run `supabase/seed.sql` to add the starting projects.
 6. Open the site's Priority, Focus or To-do page and use **Copy the setup code**, then paste it into the
    SQL Editor and run it. That single paste (built in `src/lib/setupSql.ts`) covers all three pages:
-   migrations 0003 to 0008, J's 24 projects and lane playlists, and the first focus block and to-dos.
+   migrations 0003 to 0009, J's 24 projects and lane playlists, and the first focus block and to-dos.
    It never deletes anything, and it leaves out the 24-project part once lanes are loaded.
+
+**Tags and card summaries** (`supabase/migrations/0009_tags_and_summary.sql`): each project has editable tags, usable as a
+Library filter, and an optional short summary for its card. **Edit > Summarize with AI** suggests a summary and tags; nothing
+is saved until accepted, and the full description is always kept. Until the migration runs, these fields stay hidden.
+`supabase/seed_2026-12-23_tags.sql` holds starting tags and only fills projects that have none.
 
 **Priority lanes:** each project can sit in one lane (Now, Next, Later, Parked, Dropped). Change it
 with **Edit > Priority lane**: the project moves to the end of that lane and into the matching
