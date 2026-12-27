@@ -35,9 +35,9 @@ export function parseSend(b: Record<string, unknown>): SendRequest | null {
   return { subject, publicKey, privateKey, ttl, devices, note }
 }
 
-/** gone: the browser dropped this device, forget it. failed: worth another try. */
-export async function send(r: SendRequest, post: typeof fetch = fetch): Promise<{ sent: number; gone: string[]; failed: string[] }> {
-  const out = { sent: 0, gone: [] as string[], failed: [] as string[] }
+/** gone: the browser dropped this device, forget it. failed: worth another try. errors: why, for debugging. */
+export async function send(r: SendRequest, post: typeof fetch = fetch): Promise<{ sent: number; gone: string[]; failed: string[]; errors: string[] }> {
+  const out = { sent: 0, gone: [] as string[], failed: [] as string[], errors: [] as string[] }
   await Promise.all(r.devices.map(async d => {
     if (!allowedEndpoint(d.endpoint)) { out.gone.push(d.endpoint); return }
     let req
@@ -53,7 +53,9 @@ export async function send(r: SendRequest, post: typeof fetch = fetch): Promise<
       if (res.ok) out.sent++
       else if (res.status === 404 || res.status === 410) out.gone.push(d.endpoint)
       else {
-        console.error('Push service answered', res.status, new URL(d.endpoint).hostname, (await res.text()).slice(0, 200))
+        const why = `${new URL(d.endpoint).hostname} answered ${res.status}: ${(await res.text()).slice(0, 200)}`
+        console.error(why)
+        out.errors.push(why)
         out.failed.push(d.endpoint)
       }
     } catch (e) { console.error('Push service unreachable', (e as Error).message); out.failed.push(d.endpoint) }

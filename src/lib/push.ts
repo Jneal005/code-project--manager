@@ -1,10 +1,16 @@
 import { supabase } from './supabase'
 
 /**
+ * iphone: an iPhone or iPad outside the Home Screen app, the only place Apple allows website notifications.
  * unsupported: this browser can't do push. setup: migration 0006 hasn't run.
  * preparing: the server is still making its key (a few seconds, once).
  */
-export type PushState = 'unsupported' | 'setup' | 'preparing' | 'blocked' | 'off' | 'on'
+export type PushState = 'iphone' | 'unsupported' | 'setup' | 'preparing' | 'blocked' | 'off' | 'on'
+
+/** iPads say they are Macs, but a Mac has no touch screen. */
+export const isIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+/** Opened from the Home Screen icon. */
+const installed = () => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
 
 const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 
@@ -23,6 +29,7 @@ export function keyBytes(key: string) {
 }
 
 export async function pushStatus(): Promise<{ state: PushState; key: string | null }> {
+  if (isIphone() && !installed()) return { state: 'iphone', key: null }
   if (!supported()) return { state: 'unsupported', key: null }
   const sub = await current()
   try {

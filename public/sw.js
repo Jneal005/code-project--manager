@@ -19,7 +19,7 @@ self.addEventListener('push', e => {
     : n.kind === 'test' ? ['Notifications work', 'You will get one like this when a focus block starts and when it ends.']
     : ['Focus block', 'Open the Focus page to see it.']
   e.waitUntil(self.registration.showNotification(title, {
-    body, icon: '/favicon.svg', tag: 'focus-' + (n.id || n.kind || 'x'), renotify: true,
+    body, icon: '/icon-192.png', tag: 'focus-' + (n.id || n.kind || 'x'), renotify: true,
     requireInteraction: n.kind === 'soon' || n.kind === 'start' || n.kind === 'end',
   }))
 })
@@ -31,6 +31,6 @@ self.addEventListener('notificationclick', e => {
     const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))[0]
     if (!open) return self.clients.openWindow(url)
     await open.focus()
-    return open.navigate(url).catch(() => {})
+    try { await open.navigate(url) } catch { /* the app is open and in front, that is enough */ }
   })())
 })

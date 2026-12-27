@@ -121,7 +121,10 @@ page walks through connecting a bot. The bot token is entered only in the Supaba
 private `push` schema. `select push.telegram_off();` disconnects it. Message times are in US Eastern; change that with
 `update push.telegram set time_zone = 'America/Chicago' where id;`.
 
-Limits of browser notifications: the browser must be running, at least in the background (otherwise the notification arrives when it next opens). A free
+**iPhone and iPad:** Apple only allows website notifications for a site on the Home Screen (iOS 16.4 or later). The Focus page shows
+the steps there. `public/manifest.webmanifest` and the icons in `public/` make it open like an app.
+
+Limits of browser notifications on computers: the browser must be running, at least in the background (otherwise the notification arrives when it next opens). A free
 Supabase project pauses after about a week without use, and notifications stop until it is resumed.
 
 ## Local development
