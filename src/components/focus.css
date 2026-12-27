@@ -33,3 +33,5 @@
 .fnotify summary{cursor:pointer;font-weight:600;min-height:44px;align-content:center}
 .fnotify ol{margin:0;padding-left:22px;display:grid;gap:12px}
 .fnotify code{overflow-wrap:anywhere;font-size:14px}
+.fdaily{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.fdaily input{width:auto}

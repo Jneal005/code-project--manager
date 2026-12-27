@@ -55,6 +55,23 @@ export async function telegramStatus(): Promise<TelegramState> {
 }
 export const telegramTest = () => call('telegram_test')
 
+export interface DailyReminder { enabled: boolean; at: string; time_zone: string }
+
+/** null: migration 0010 hasn't run. */
+export async function dailyReminder(): Promise<DailyReminder | null> {
+  const { data, error } = await supabase!.from('daily_reminder').select('enabled,at,time_zone').maybeSingle()
+  if (error?.code === 'PGRST205' || error?.code === '42P01') return null
+  if (error) throw error
+  return data
+}
+/** The time is saved with this device's time zone, so 9:00 means 9:00 here. */
+export async function saveDaily(patch: { enabled?: boolean; at?: string }) {
+  const time_zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const { error } = await supabase!.from('daily_reminder').update(patch.at ? { ...patch, time_zone } : patch).eq('id', true)
+  if (error) throw error
+}
+export const dailyTest = () => call('daily_test')
+
 /** Must be called straight from a click: browsers only show the permission question then. */
 export async function turnOn(key: string) {
   if (await Notification.requestPermission() !== 'granted') return
