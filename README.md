@@ -62,7 +62,7 @@ Never reset data: change the schema with a new migration file that keeps existin
 5. Run `supabase/seed.sql` to add the starting projects.
 6. Open the site's Priority, Focus or To-do page and use **Copy the setup code**, then paste it into the
    SQL Editor and run it. That single paste (built in `src/lib/setupSql.ts`) covers all three pages:
-   migrations 0003 to 0009, J's 24 projects and lane playlists, and the first focus block and to-dos.
+   migrations 0003 to 0010, J's 24 projects and lane playlists, and the first focus block and to-dos.
    It never deletes anything, and it leaves out the 24-project part once lanes are loaded.
 
 **Tags and card summaries** (`supabase/migrations/0009_tags_and_summary.sql`): each project has editable tags, usable as a
@@ -120,6 +120,9 @@ recent runs: `select * from cron.job_run_details order by start_time desc limit 
 page walks through connecting a bot. The bot token is entered only in the Supabase SQL editor and, like the chat id, stays in the
 private `push` schema. `select push.telegram_off();` disconnects it. Message times are in US Eastern; change that with
 `update push.telegram set time_zone = 'America/Chicago' where id;`.
+
+**Daily reminder:** once a day the same job sends the projects in the Now lane with each one's next step (`0010_daily_reminder.sql`).
+The time and an off switch are on the Focus page.
 
 **iPhone and iPad:** Apple only allows website notifications for a site on the Home Screen (iOS 16.4 or later). The Focus page shows
 the steps there. `public/manifest.webmanifest` and the icons in `public/` make it open like an app.

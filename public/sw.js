@@ -16,10 +16,11 @@ self.addEventListener('push', e => {
   const [title, body] = n.kind === 'soon' ? [`Starts in ${mins === 60 ? '1 hour' : mins === 1 ? '1 minute' : mins + ' minutes'}`, `${what}\n${time(n.starts_at)} – ${time(n.ends_at)}`]
     : n.kind === 'start' ? ['Time to focus', `${what}\n${time(n.starts_at)} – ${time(n.ends_at)}`]
     : n.kind === 'end' ? ["Time's up. Did you do it?", what]
+    : n.kind === 'daily' ? ['Your top projects today', n.text]
     : n.kind === 'test' ? ['Notifications work', 'You will get one like this when a focus block starts and when it ends.']
     : ['Focus block', 'Open the Focus page to see it.']
   e.waitUntil(self.registration.showNotification(title, {
-    body, icon: '/icon-192.png', tag: 'focus-' + (n.id || n.kind || 'x'), renotify: true,
+    body, icon: '/icon-192.png', tag: 'focus-' + (n.id || n.kind || 'x'), renotify: true, data: n.kind === 'daily' ? '/#priority' : '/#focus',
     requireInteraction: n.kind === 'soon' || n.kind === 'start' || n.kind === 'end',
   }))
 })
@@ -27,7 +28,7 @@ self.addEventListener('push', e => {
 self.addEventListener('notificationclick', e => {
   e.notification.close()
   e.waitUntil((async () => {
-    const url = new URL('/#focus', self.location.origin).href
+    const url = new URL(e.notification.data || '/#focus', self.location.origin).href
     const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))[0]
     if (!open) return self.clients.openWindow(url)
     await open.focus()

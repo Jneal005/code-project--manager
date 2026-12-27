@@ -6,6 +6,7 @@ import { useNow } from '../lib/useNow'
 import { SetupPanel } from './SetupPanel'
 import { FocusForm, type FocusDraft } from './FocusForm'
 import { Modal } from './Modal'
+import { Daily } from './Daily'
 import { Notify } from './Notify'
 import { Telegram } from './Telegram'
 import './focus.css'
@@ -57,6 +58,7 @@ export function FocusPage({ db, ready, todosReady, loaded, act }: Props & { todo
         </SetupPanel> : <>
           <Notify db={db} act={act} todosReady={todosReady} />
           <Telegram />
+          <Daily />
           <div className="figs">
             <div className="fig"><b>{span(planned)}</b><span>Planned today</span></div>
             <div className="fig"><b>{span(focusedMs(blocks, weekStart(today)))}</b><span>Done this week</span></div>

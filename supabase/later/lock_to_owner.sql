@@ -27,4 +27,8 @@ begin
   if to_regprocedure('public.telegram_status()') is not null then
     revoke execute on function public.telegram_status(), public.telegram_test() from anon;
   end if;
+  if to_regclass('public.daily_reminder') is not null then
+    revoke all on public.daily_reminder from anon;
+    revoke execute on function public.daily_test() from anon;
+  end if;
 end $$;
