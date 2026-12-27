@@ -37,7 +37,7 @@ const base = { subject: site, ...keys, ttl: 3600, note }
 const quiet = console.error; console.error = () => {}
 const out = await send({ ...base, devices: [device('good'), device('gone'), device('busy'), device('down'), { ...device('x'), endpoint: 'https://evil.com/' }] }, fake)
 console.error = quiet
-eq({ ...out, gone: out.gone.sort(), failed: out.failed.sort() }, { sent: 1, gone: ['https://evil.com/', 'https://fcm.googleapis.com/gone'], failed: ['https://fcm.googleapis.com/busy', 'https://fcm.googleapis.com/down'] }, 'sorts answers into sent, gone and failed')
+eq({ ...out, gone: out.gone.sort(), failed: out.failed.sort() }, { sent: 1, gone: ['https://evil.com/', 'https://fcm.googleapis.com/gone'], failed: ['https://fcm.googleapis.com/busy', 'https://fcm.googleapis.com/down'], errors: ['fcm.googleapis.com answered 503: '] }, 'sorts answers into sent, gone and failed')
 eq(calls.some(c => c.url.includes('evil')), false, 'never calls another address')
 const good = calls.find(c => c.url.endsWith('good'))!, h = good.init.headers as Record<string, string>
 eq(read(good.init.body as Uint8Array), note, 'the browser can read the message')
