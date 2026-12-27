@@ -1,34 +1,47 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Sunrise } from 'lucide-react'
+import type { Actions } from '../App'
+import type { Db } from '../lib/types'
 import { dailyReminder, dailyTest, saveDaily, type DailyReminder } from '../lib/push'
+import { remindersSql } from '../lib/setupSql'
+import { SetupPanel } from './SetupPanel'
+
+const MAX_TIMES = 6
 
 /** The daily reminder of the Now lane: on or off, and when. */
-export function Daily() {
-  const [daily, setDaily] = useState<DailyReminder | null>(null)
-  const [at, setAt] = useState('')
+export function Daily({ db, act }: { db: Db; act: Actions }) {
+  const [daily, setDaily] = useState<DailyReminder | null | undefined>()
+  const [times, setTimes] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
-  const refresh = useCallback(() => dailyReminder().then(d => { setDaily(d); setAt(d?.at.slice(0, 5) ?? '') }, () => {}), [])
+  const refresh = useCallback(() => dailyReminder().then(d => { setDaily(d); setTimes(d?.times.map(t => t.slice(0, 5)) ?? []) }, () => {}), [])
   useEffect(() => { refresh() }, [refresh])
 
-  if (!daily) return null
+  if (daily === undefined) return null
+  if (!daily) return <SetupPanel db={db} act={act} only={remindersSql} recheck={() => Promise.all([refresh(), act.refresh(['focus_blocks'])])}>
+    Daily reminders of your Now projects and early alerts for focus blocks need this step in your database.
+  </SetupPanel>
   const run = async (fn: () => Promise<unknown>, done: string) => {
     setBusy(true); setMsg('')
     try { await fn(); setMsg(done) } catch (e) { setMsg((e as Error).message) }
     await refresh()
     setBusy(false)
   }
+  const changed = times.join() !== daily.times.map(t => t.slice(0, 5)).join()
   const elsewhere = daily.time_zone !== Intl.DateTimeFormat().resolvedOptions().timeZone
   return (
     <section className="fnotify" aria-label="Daily reminder">
       <Sunrise size={24} aria-hidden="true" />
       <div className="fnotify-what">
         <b>Daily reminder</b>
-        <span>{daily.enabled ? 'Once a day, you get your ' : 'Off. Turn it on to get your '}<a href="#priority">Now projects</a> and each one's next step, in Telegram and on every device with notifications on.</span>
-        {daily.enabled && <form className="fdaily" onSubmit={e => { e.preventDefault(); run(() => saveDaily({ at }), 'Saved.') }}>
-          <label htmlFor="daily-at">Time</label>
-          <input id="daily-at" type="time" required value={at} onChange={e => setAt(e.target.value)} />
-          {at !== daily.at.slice(0, 5) && <button type="submit" className="pri" disabled={busy}>Save time</button>}
+        <span>{daily.enabled ? 'Every day at these times, you get your ' : 'Off. Turn it on to get your '}<a href="#priority">Now projects</a> and each one's next step, in Telegram and on every device with notifications on.</span>
+        {daily.enabled && <form className="fdaily" onSubmit={e => { e.preventDefault(); run(() => saveDaily({ times: [...new Set(times)].sort() }), 'Saved.') }}>
+          {times.map((t, i) => <span key={i} className="fdaily-t">
+            <input type="time" required aria-label={`Reminder time ${i + 1}`} value={t} onChange={e => setTimes(times.map((x, j) => j === i ? e.target.value : x))} />
+            {times.length > 1 && <button type="button" className="ghost" aria-label={`Remove reminder time ${i + 1}`} onClick={() => setTimes(times.filter((_, j) => j !== i))}>✕</button>}
+          </span>)}
+          {times.length < MAX_TIMES && <button type="button" onClick={() => setTimes([...times, '12:00'])}>+ Add a time</button>}
+          {changed && <button type="submit" className="pri" disabled={busy}>Save times</button>}
           {elsewhere && <span className="muted">{daily.time_zone.replace(/_/g, ' ')} time</span>}
         </form>}
         {msg && <span role="status">{msg}</span>}

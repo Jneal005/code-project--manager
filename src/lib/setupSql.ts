@@ -18,3 +18,6 @@ export const setupSql = (lanesReady: boolean) => [...(lanesReady ? [] : [lanes])
 
 /** Just the notifications part, for a database that already has the rest. */
 export const pushSql = [push, telegram, early, daily].join('\n')
+
+/** Early alerts and the daily reminder, for a database where notifications already work. */
+export const remindersSql = [early, daily].join('\n')

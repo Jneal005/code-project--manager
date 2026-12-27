@@ -58,7 +58,7 @@ export function FocusPage({ db, ready, todosReady, loaded, act }: Props & { todo
         </SetupPanel> : <>
           <Notify db={db} act={act} todosReady={todosReady} />
           <Telegram />
-          <Daily />
+          <Daily db={db} act={act} />
           <div className="figs">
             <div className="fig"><b>{span(planned)}</b><span>Planned today</span></div>
             <div className="fig"><b>{span(focusedMs(blocks, weekStart(today)))}</b><span>Done this week</span></div>

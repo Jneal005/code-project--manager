@@ -35,3 +35,4 @@
 .fnotify code{overflow-wrap:anywhere;font-size:14px}
 .fdaily{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 .fdaily input{width:auto}
+.fdaily-t{display:inline-flex;align-items:center}

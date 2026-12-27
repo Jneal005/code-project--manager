@@ -1,13 +1,14 @@
--- 0010: One reminder a day with the projects in the Now lane and each one's next step.
+-- 0010: Daily reminders with the projects in the Now lane and each one's next step.
 -- Goes to Telegram and every device with notifications on. Adds a one-row
--- settings table (on, 9:00 AM US Eastern to start with) and updates two
+-- settings table (on, 10 AM, 5 PM and 7 PM US Eastern, J's choice) and updates two
 -- functions from 0008. Nothing existing is changed. Safe to run twice.
 -- Run it after 0008.
 
 create table if not exists public.daily_reminder (
   id boolean primary key default true check (id), -- one row only
   enabled boolean not null default true,
-  at time not null default '09:00',
+  times time[] not null default '{10:00,17:00,19:00}'
+    check (cardinality(times) between 1 and 6 and array_position(times, null) is null),
   -- An unknown time zone makes this check fail, so a bad one can't be saved.
   time_zone text not null default 'America/New_York' check (timezone(time_zone, timestamptz '2000-01-01 00:00+00') is not null)
 );
@@ -49,16 +50,18 @@ begin
   perform push.telegram_send(note, now() + interval '3 hours', 1); -- does nothing until Telegram is connected
 end $$;
 
-/* Sends today's reminder once its time has come. After 10 minutes it waits for tomorrow. */
+/* Sends a reminder once one of its times has come. After 10 minutes that one is skipped. */
 create or replace function push.daily_check(p_devices text[]) returns void
 language plpgsql security definer set search_path = '' as $$
-declare d public.daily_reminder; v_local timestamp;
+declare d public.daily_reminder; v_local timestamp; v_at time;
 begin
   select * into d from public.daily_reminder where enabled;
   if not found then return; end if;
   v_local := now() at time zone d.time_zone;
-  if v_local < v_local::date + d.at or v_local >= v_local::date + d.at + interval '10 minutes' then return; end if;
-  insert into push.daily_sent values (v_local::date, d.at) on conflict do nothing;
+  select x into v_at from unnest(d.times) x
+    where v_local >= v_local::date + x and v_local < v_local::date + x + interval '10 minutes' order by x desc limit 1;
+  if v_at is null then return; end if;
+  insert into push.daily_sent values (v_local::date, v_at) on conflict do nothing;
   if found then perform push.daily_send(p_devices, v_local::date); end if;
 end $$;
 
