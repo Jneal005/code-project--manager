@@ -121,8 +121,8 @@ page walks through connecting a bot. The bot token is entered only in the Supaba
 private `push` schema. `select push.telegram_off();` disconnects it. Message times are in US Eastern; change that with
 `update push.telegram set time_zone = 'America/Chicago' where id;`.
 
-**Daily reminder:** once a day the same job sends the projects in the Now lane with each one's next step (`0010_daily_reminder.sql`).
-The time and an off switch are on the Focus page.
+**Daily reminder:** at the times you pick (10 AM, 5 PM and 7 PM to start with), the same job sends the projects in the Now lane with each one's next step (`0010_daily_reminder.sql`).
+The times and an off switch are on the Focus page.
 
 **iPhone and iPad:** Apple only allows website notifications for a site on the Home Screen (iOS 16.4 or later). The Focus page shows
 the steps there. `public/manifest.webmanifest` and the icons in `public/` make it open like an app.
