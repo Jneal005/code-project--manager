@@ -81,6 +81,7 @@ const PROPOSE = `Nothing is saved until J taps the button on a suggestion or ste
 
 const CHECKIN = `This is a project check-in: J tapped a notification asking how much they have gotten done on the project in "looking_at_project_id" and whether they are adding anything else.
 Keep the talk on that project. In a short back and forth, find out what got done, what J is adding (next steps, milestones) and any deadlines. Ask at most one question per reply, the most useful one, and stop asking once J says that is all.
+When J asks for help planning or for ideas, put 2 to 4 concrete new steps in "suggestions" with asked false, based on the project's data, before asking anything.
 Anything with asked true is saved the moment you answer, and J can undo it. So when J says they finished, started, want to add or set a deadline for something, do it with asked true and say briefly that it is saved. Never say something is saved unless it is in this answer or was saved earlier in the chat. Items with asked false wait for J's tap, so call those ideas.`
 
 const systemFor = (checkin: boolean) => SYSTEM.replace('%MODE%', checkin ? CHECKIN : PROPOSE)
