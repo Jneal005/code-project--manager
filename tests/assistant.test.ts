@@ -20,8 +20,8 @@ eq(cleanSuggestions([
   { project_id: 'nope', title: 'Ghost', is_milestone: false, priority: 1, due_date: null, why: '' },
   { project_id: 'p1', title: 'Bad fields', is_milestone: 'yes', priority: 9, due_date: 'soon', why: 1 },
 ], ids), [
-  { project_id: 'p1', title: 'Ship login', is_milestone: true, priority: 3, due_date: '2026-12-30', why: 'Unblocks testing.' },
-  { project_id: 'p1', title: 'Bad fields', is_milestone: false, priority: 2, due_date: null, why: '' },
+  { project_id: 'p1', title: 'Ship login', is_milestone: true, priority: 3, due_date: '2026-12-30', why: 'Unblocks testing.', asked: false },
+  { project_id: 'p1', title: 'Bad fields', is_milestone: false, priority: 2, due_date: null, why: '', asked: false },
 ], 'suggestions cleaned, unknown projects dropped')
 
 // ask() with a fake client: checks the request shape and reply parsing without using the real API.

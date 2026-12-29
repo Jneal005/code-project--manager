@@ -1,10 +1,13 @@
-import type { Db, Project, Stage } from './types'
+import { dateKey } from './focus'
+import type { Db, Project, RoadmapItem, Stage } from './types'
 import { openTodos } from './todos'
 
 export interface ChatMessage { role: 'user' | 'assistant'; content: string }
-export interface Suggestion { project_id: string; title: string; is_milestone: boolean; priority: number; due_date: string | null; why: string }
+export interface Suggestion { project_id: string; title: string; is_milestone: boolean; priority: number; due_date: string | null; why: string; asked?: boolean }
+/** A change to a step that already exists. null leaves that part alone; due_date '' removes the deadline. */
+export interface StepChange { step_id: string; status: RoadmapItem['status'] | null; due_date: string | null; is_milestone: boolean | null; why: string; asked?: boolean }
 export interface NewProject { name: string; description: string; stage: Stage; why: string }
-export interface AssistantReply { reply: string; suggestions: Suggestion[]; newProjects: NewProject[] }
+export interface AssistantReply { reply: string; suggestions: Suggestion[]; stepChanges: StepChange[]; newProjects: NewProject[] }
 
 /** Must stay under the server's cap (MAX_CONTEXT_CHARS in api/assistant.ts). */
 export const CONTEXT_BUDGET = 100000
@@ -27,7 +30,7 @@ export function buildContext(db: Db, focusId: string | null, now = new Date()) {
     const x = rank(a), y = rank(b)
     return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || a.name.localeCompare(b.name)
   })
-  const today = now.toISOString().slice(0, 10)
+  const today = dateKey(now) // J's own date: late evening is already tomorrow in UTC
 
   const short = (p: Project) => ({
     id: p.id, name: p.name, stage: p.stage,
@@ -48,7 +51,7 @@ export function buildContext(db: Db, focusId: string | null, now = new Date()) {
       notes: cut(p.notes, 1200),
       where_left_off: cut(p.where_left_off, 800),
       last_updated: p.updated_at.slice(0, 10),
-      roadmap_open: open.slice(0, 40).map(r => ({ title: r.title, status: r.status, priority: r.priority, milestone: r.is_milestone, due: r.due_date })),
+      roadmap_open: open.slice(0, 40).map(r => ({ id: r.id, title: r.title, status: r.status, priority: r.priority, milestone: r.is_milestone, due: r.due_date })),
       roadmap_done_count: done.length,
       roadmap_done_recent: done.slice(-5).map(r => r.title),
       recent_updates: db.updates.filter(u => u.project_id === p.id).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5)
@@ -95,10 +98,12 @@ async function post<T>(body: object): Promise<T> {
   return data
 }
 
-export async function askAssistant(messages: ChatMessage[], context: string): Promise<AssistantReply> {
-  const data = await post<Partial<AssistantReply>>({ messages, context })
-  const raw = data as unknown as { new_projects?: NewProject[] }
+/** checkin: J came from a check-in notification, so what they state is saved without a tap. */
+export async function askAssistant(messages: ChatMessage[], context: string, checkin = false): Promise<AssistantReply> {
+  const data = await post<Partial<AssistantReply>>({ messages, context, checkin })
+  const raw = data as unknown as { new_projects?: NewProject[]; step_changes?: StepChange[] }
   return { reply: data.reply ?? '', suggestions: Array.isArray(data.suggestions) ? data.suggestions : [],
+    stepChanges: Array.isArray(raw.step_changes) ? raw.step_changes : [],
     newProjects: Array.isArray(raw.new_projects) ? raw.new_projects : [] }
 }
 

@@ -8,7 +8,7 @@ import { SetupPanel } from './SetupPanel'
 
 const MAX_TIMES = 6
 
-/** The daily reminder of the Now lane: on or off, and when. */
+/** Check-ins about the Now projects: on or off, and when. */
 export function Daily({ db, act }: { db: Db; act: Actions }) {
   const [daily, setDaily] = useState<DailyReminder | null | undefined>()
   const [times, setTimes] = useState<string[]>([])
@@ -19,7 +19,7 @@ export function Daily({ db, act }: { db: Db; act: Actions }) {
 
   if (daily === undefined) return null
   if (!daily) return <SetupPanel db={db} act={act} only={remindersSql} recheck={() => Promise.all([refresh(), act.refresh(['focus_blocks'])])}>
-    Daily reminders of your Now projects and early alerts for focus blocks need this step in your database.
+    Daily check-ins about your Now projects and early alerts for focus blocks need this step in your database.
   </SetupPanel>
   const run = async (fn: () => Promise<unknown>, done: string) => {
     setBusy(true); setMsg('')
@@ -30,11 +30,11 @@ export function Daily({ db, act }: { db: Db; act: Actions }) {
   const changed = times.join() !== daily.times.map(t => t.slice(0, 5)).join()
   const elsewhere = daily.time_zone !== Intl.DateTimeFormat().resolvedOptions().timeZone
   return (
-    <section className="fnotify" aria-label="Daily reminder">
+    <section className="fnotify" aria-label="Project check-ins">
       <Sunrise size={24} aria-hidden="true" />
       <div className="fnotify-what">
-        <b>Daily reminder</b>
-        <span>{daily.enabled ? 'Every day at these times, you get your ' : 'Off. Turn it on to get your '}<a href="#priority">Now projects</a> and each one's next step, in Telegram and on every device with notifications on.</span>
+        <b>Project check-ins</b>
+        <span>{daily.enabled ? 'At each of these times, you get' : 'Off. Turn it on to get'} a question about one of your <a href="#priority">Now projects</a>, in Telegram and on every device with notifications on. They take turns. Tap it to tell the AI how it's going and add steps, milestones and deadlines.</span>
         {daily.enabled && <form className="fdaily" onSubmit={e => { e.preventDefault(); run(() => saveDaily({ times: [...new Set(times)].sort() }), 'Saved.') }}>
           {times.map((t, i) => <span key={i} className="fdaily-t">
             <input type="time" required aria-label={`Reminder time ${i + 1}`} value={t} onChange={e => setTimes(times.map((x, j) => j === i ? e.target.value : x))} />

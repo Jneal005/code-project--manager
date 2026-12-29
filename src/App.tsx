@@ -28,6 +28,14 @@ function useRoute() {
   const read = () => location.hash.replace(/^#\/?/, '')
   const [route, setRoute] = useState(read)
   useEffect(() => { const f = () => setRoute(read()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
+  // A tapped notification asks an open page to move (public/sw.js). Also pick up a newer version of that file.
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return
+    navigator.serviceWorker.getRegistration('/sw.js').then(r => r?.update()).catch(() => {})
+    const f = (e: MessageEvent) => { if (typeof e.data?.go === 'string') location.hash = e.data.go }
+    navigator.serviceWorker.addEventListener('message', f)
+    return () => navigator.serviceWorker.removeEventListener('message', f)
+  }, [])
   return route
 }
 
@@ -156,7 +164,7 @@ function useActions(write: ReturnType<typeof useDb>['write'], reload: ReturnType
     saveTag: (name: string) => write(['tags'], () => sb.from('tags').insert({ name })),
     deleteTag: (name: string) => write(['tags'], () => sb.from('tags').delete().eq('name', name)),
     addComment: (parent_id: string, body: string) => write(['comments'], () => sb.from('comments').insert({ parent_type: 'project', parent_id, body })),
-    addRoadmap: async (r: Omit<RoadmapItem, 'id' | 'status'>) => {
+    addRoadmap: async (r: Omit<RoadmapItem, 'id' | 'status'> & { id?: string }) => {
       const ok = await write(['roadmap_items'], () => sb.from('roadmap_items').insert(r))
       if (ok) await write(['projects'], () => sb.from('projects').update({ updated_at: now() }).eq('id', r.project_id))
       return ok
@@ -190,6 +198,7 @@ function Signed({ session }: { session: Session | null }) {
   const route = useRoute()
   const closeForm = useCallback(() => setForm(null), [])
   const projectId = route.startsWith('p/') ? route.slice(2) : null
+  const checkin = route.startsWith('checkin/') ? route : null
   const home = !projectId && !PAGES.includes(route)
   const tagList = {
     names: db.tags.map(t => t.name).sort((a, b) => a.localeCompare(b)),
@@ -200,7 +209,7 @@ function Signed({ session }: { session: Session | null }) {
 
   return (
     <>
-      <Header route={route} projects={db.projects} email={session?.user.email} onNew={act.create} onPassword={session ? () => setPwOpen(true) : undefined} />
+      <Header route={checkin ? '' : route} projects={db.projects} email={session?.user.email} onNew={act.create} onPassword={session ? () => setPwOpen(true) : undefined} />
       <FocusBar db={db} act={act} />
       {error && <p className="band err" role="alert">{error} <button type="button" className="ghost" onClick={() => setError('')}>Dismiss</button></p>}
       {projectId ? <ProjectPage db={db} id={projectId} loaded={loaded} act={act} focusReady={focusReady} />
@@ -219,7 +228,7 @@ function Signed({ session }: { session: Session | null }) {
       }} />
       <PlaylistPicker db={db} projectId={picker} act={act} onClose={() => setPicker(null)} />
       {/* One chat for the whole site: the page itself on Home, a floating panel elsewhere. */}
-      {(loaded || home) && <Assistant db={db} loaded={loaded} home={home} projectId={projectId} act={act} />}
+      {(loaded || home) && <Assistant db={db} loaded={loaded} home={home} projectId={projectId} checkin={checkin} act={act} />}
       <Modal open={pwOpen} onClose={() => setPwOpen(false)} title="Set password">
         {pwOpen && <SetPassword onDone={() => setPwOpen(false)} />}
       </Modal>
