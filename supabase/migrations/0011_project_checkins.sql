@@ -2,8 +2,8 @@
 -- Instead of listing the whole Now lane, each reminder asks how one project is
 -- going, and tapping it opens the AI chat about that project. The Now projects
 -- take turns: the one asked about longest ago is next.
--- Replaces three functions from 0010 and adds one small private table. No data
--- is changed, and the times and off switch stay as they are. Safe to run twice.
+-- Replaces two functions from 0010 and adds one, plus one small private table. No data
+-- is changed (push.daily_text from 0010 is simply no longer used), and the times and off switch stay as they are. Safe to run twice.
 -- Run it after 0010.
 
 -- When each project was last asked about.
@@ -66,7 +66,5 @@ begin
     push.telegram_call(t.token, 'sendMessage', jsonb_build_object('chat_id', t.chat_id, 'text', body, 'link_preview_options', '{"is_disabled":true}'::jsonb)),
     '{}', p_note, p_expires, p_tries, 'telegram');
 end $$;
-
-drop function if exists push.daily_text(date); -- the old list
 
 revoke all on all functions in schema push from public;
