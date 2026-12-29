@@ -31,9 +31,11 @@ const WINDOW_MS = 10 * 60 * 1000
 const LIMIT_PER_DAY = 300
 
 export interface ChatMessage { role: 'user' | 'assistant'; content: string }
-export interface Suggestion { project_id: string; title: string; is_milestone: boolean; priority: number; due_date: string | null; why: string }
+export interface Suggestion { project_id: string; title: string; is_milestone: boolean; priority: number; due_date: string | null; why: string; asked: boolean }
+/** A change to an existing step. null leaves that part alone; due_date '' removes the deadline. */
+export interface StepChange { step_id: string; status: string | null; due_date: string | null; is_milestone: boolean | null; why: string; asked: boolean }
 export interface NewProject { name: string; description: string; stage: string; why: string }
-export interface AssistantReply { reply: string; suggestions: Suggestion[]; new_projects: NewProject[]; debug?: { model: string; attempts: Attempt[] } }
+export interface AssistantReply { reply: string; suggestions: Suggestion[]; step_changes: StepChange[]; new_projects: NewProject[]; debug?: { model: string; attempts: Attempt[] } }
 
 const SYSTEM = `You are the assistant inside J's "Code Project Management" app, a hub for J's software projects.
 You talk with J about their projects: where each one stands, what to build next, how best to approach it, and what is blocking it.
@@ -45,10 +47,16 @@ When a concrete next step would help, put it in "suggestions" so J can add it to
 - Only suggest steps for projects in the data, using their exact "id" as project_id.
 - Each title is a short action J can do (under 80 characters), not a duplicate of an existing roadmap step or open to-do.
 - priority: 3 high, 2 medium, 1 low, 0 none. is_milestone true only for a meaningful finished outcome (milestones drive the progress bar).
-- due_date is YYYY-MM-DD or null; set one only when J mentions timing.
+- due_date is YYYY-MM-DD or null; set one only when J mentions timing. Work out dates like "Friday" from the list of coming days you are given.
 - "why" is one short sentence.
+- asked: true only when J's latest message itself tells you to add this step or says they will do it. false for your own ideas.
 - Suggest at most 5, and none when J is just chatting or asking a question that does not need new steps.
-Nothing is added until J taps "Add to roadmap", so present suggestions as proposals.
+
+To change a step that already exists, use "step_changes" with the exact "id" of a step in "roadmap_open" as step_id. Never re-add it as a suggestion.
+- status: "done" when J says they finished it, "doing" when they started it, "todo" to reopen it, otherwise null.
+- due_date: YYYY-MM-DD to set or move the deadline, "" to remove it, otherwise null. is_milestone: true or false to change it, otherwise null.
+- asked: true only when J's latest message clearly says it. If you can't tell which step J means, ask instead.
+- If J finished something that is not on the roadmap, don't invent a step for it; just acknowledge it.
 
 You can also propose NEW projects for J's library. When J asks to add, create or start a project, or describes a new idea they want to track, put it in "new_projects":
 - name: short, in J's words. description: one or two sentences, only from what J said (blank if J gave no details; never invent features). stage: usually "idea". why: one short sentence.
@@ -66,14 +74,23 @@ J's rule is one of each in the Now lane: one "main" project (most of J's time), 
 "todos_open" is J's to-do list: quick tasks, some linked to a project by project_id. They are separate from roadmap steps and never count toward progress. When J asks what to do today, also mention the ones that are overdue or due today.
 If "lanes_set_up" is false, rank all projects by deadlines, momentum and blockers instead.
 Use J's own words in status_note, key_features and notes; they are the best record of where each project stands.
+%MODE%
 Write "reply" in plain, friendly sentences. J is learning, so explain briefly when it helps. Keep it short: a few sentences or a short list.`
+
+const PROPOSE = `Nothing is saved until J taps the button on a suggestion or step change, so present them as proposals.`
+
+const CHECKIN = `This is a project check-in: J tapped a notification asking how much they have gotten done on the project in "looking_at_project_id" and whether they are adding anything else.
+Keep the talk on that project. In a short back and forth, find out what got done, what J is adding (next steps, milestones) and any deadlines. Ask at most one question per reply, the most useful one, and stop asking once J says that is all.
+Anything with asked true is saved the moment you answer, and J can undo it. So when J says they finished, started, want to add or set a deadline for something, do it with asked true and say briefly that it is saved. Never say something is saved unless it is in this answer or was saved earlier in the chat. Items with asked false wait for J's tap, so call those ideas.`
+
+const systemFor = (checkin: boolean) => SYSTEM.replace('%MODE%', checkin ? CHECKIN : PROPOSE)
 
 const STAGE_KEYS = ['idea', 'planning', 'building', 'testing', 'launch', 'public']
 
 const OUTPUT_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['reply', 'suggestions', 'new_projects'],
+  required: ['reply', 'suggestions', 'step_changes', 'new_projects'],
   properties: {
     reply: { type: 'string', description: 'What to say to J.' },
     suggestions: {
@@ -81,7 +98,7 @@ const OUTPUT_SCHEMA = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['project_id', 'title', 'is_milestone', 'priority', 'due_date', 'why'],
+        required: ['project_id', 'title', 'is_milestone', 'priority', 'due_date', 'why', 'asked'],
         properties: {
           project_id: { type: 'string' },
           title: { type: 'string' },
@@ -89,6 +106,23 @@ const OUTPUT_SCHEMA = {
           priority: { type: 'integer', enum: [0, 1, 2, 3] },
           due_date: { anyOf: [{ type: 'string' }, { type: 'null' }] },
           why: { type: 'string' },
+          asked: { type: 'boolean' },
+        },
+      },
+    },
+    step_changes: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['step_id', 'status', 'due_date', 'is_milestone', 'why', 'asked'],
+        properties: {
+          step_id: { type: 'string' },
+          status: { anyOf: [{ type: 'string', enum: ['todo', 'doing', 'done'] }, { type: 'null' }] },
+          due_date: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+          is_milestone: { anyOf: [{ type: 'boolean' }, { type: 'null' }] },
+          why: { type: 'string' },
+          asked: { type: 'boolean' },
         },
       },
     },
@@ -136,12 +170,15 @@ export function parseRequest(body: unknown, env: { apiKey?: string }) {
       throw new HttpError(400, 'A message was not in the right shape.')
     return { role: r.role, content: r.content.slice(0, MAX_MESSAGE_CHARS) }
   })
-  while (messages.length && messages[0].role !== 'user') messages.shift()
-  if (!messages.length || messages[messages.length - 1].role !== 'user') throw new HttpError(400, 'The last message must be from you.')
+  if (messages[messages.length - 1].role !== 'user') throw new HttpError(400, 'The last message must be from you.')
   const context = typeof b.context === 'string' ? b.context : ''
   if (context.length > MAX_CONTEXT_CHARS) throw new HttpError(413, 'Too much project data to send at once.')
-  return { messages, context }
+  return { messages, context, checkin: b.checkin === true }
 }
+
+/** A real day, written YYYY-MM-DD. The database would refuse 2026-02-30. */
+const isDate = (x: unknown): x is string => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x)
+  && !Number.isNaN(Date.parse(x)) && new Date(x).toISOString().slice(0, 10) === x
 
 /** Keeps only well-formed suggestions for projects that exist in the snapshot. */
 export function cleanSuggestions(raw: unknown, projectIds: Set<string>): Suggestion[] {
@@ -151,10 +188,26 @@ export function cleanSuggestions(raw: unknown, projectIds: Set<string>): Suggest
     if (typeof r.project_id !== 'string' || !projectIds.has(r.project_id)) return []
     if (typeof r.title !== 'string' || !r.title.trim()) return []
     const pr = Number(r.priority)
-    const due = typeof r.due_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.due_date) ? r.due_date : null
+    const due = isDate(r.due_date) ? r.due_date : null
     return [{ project_id: r.project_id, title: r.title.trim().slice(0, 200), is_milestone: r.is_milestone === true,
-      priority: [0, 1, 2, 3].includes(pr) ? pr : 2, due_date: due, why: typeof r.why === 'string' ? r.why.trim() : '' }]
+      priority: [0, 1, 2, 3].includes(pr) ? pr : 2, due_date: due, why: typeof r.why === 'string' ? r.why.trim() : '', asked: r.asked === true }]
   }).slice(0, 5)
+}
+
+/** Keeps changes that change something, for steps that exist in the snapshot, one per step. */
+export function cleanStepChanges(raw: unknown, stepIds: Set<string>): StepChange[] {
+  if (!Array.isArray(raw)) return []
+  const left = new Set(stepIds)
+  return raw.flatMap(x => {
+    const r = x as Record<string, unknown>
+    if (typeof r.step_id !== 'string' || !left.has(r.step_id)) return []
+    const status = ['todo', 'doing', 'done'].includes(r.status as string) ? r.status as string : null
+    const due = r.due_date === '' || isDate(r.due_date) ? r.due_date : null
+    const milestone = typeof r.is_milestone === 'boolean' ? r.is_milestone : null
+    if (status === null && due === null && milestone === null) return []
+    left.delete(r.step_id)
+    return [{ step_id: r.step_id, status, due_date: due, is_milestone: milestone, why: typeof r.why === 'string' ? r.why.trim() : '', asked: r.asked === true }]
+  }).slice(0, 10)
 }
 
 /** Keeps well-formed new-project proposals whose name is not already taken. */
@@ -183,6 +236,21 @@ function projectIdsIn(context: string) {
     const data = JSON.parse(context) as { projects?: { id?: unknown }[] }
     return new Set((data.projects ?? []).map(p => p.id).filter((x): x is string => typeof x === 'string'))
   } catch { return new Set<string>() }
+}
+
+function stepIdsIn(context: string) {
+  try {
+    const data = JSON.parse(context) as { projects?: { roadmap_open?: { id?: unknown }[] }[] }
+    return new Set((data.projects ?? []).flatMap(p => p.roadmap_open ?? []).map(r => r.id).filter((x): x is string => typeof x === 'string'))
+  } catch { return new Set<string>() }
+}
+
+/** J's own date from the snapshot (the server's clock is UTC), and the two weeks after it with weekday names. */
+export function calendar(context: string, now = new Date()) {
+  let today = now.toISOString().slice(0, 10)
+  try { const t = (JSON.parse(context) as { today?: unknown }).today; if (isDate(t)) today = t } catch { /* keep the server's date */ }
+  const day = (n: number) => { const d = new Date(Date.parse(today) + n * 86_400_000); return `${d.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })} ${d.toISOString().slice(0, 10)}` }
+  return `Today is ${day(0)}. Coming days: ${Array.from({ length: 14 }, (_, i) => day(i + 1)).join(', ')}.`
 }
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -233,29 +301,30 @@ export async function withFallback<T>(call: (model: string, timeoutMs: number) =
   throw Object.assign(new AllModelsBusy(last || 503), { attempts })
 }
 
-export async function ask(ai: GoogleGenAI, messages: ChatMessage[], context: string): Promise<AssistantReply> {
-  const today = new Date().toISOString().slice(0, 10)
+export async function ask(ai: GoogleGenAI, messages: ChatMessage[], context: string, checkin = false): Promise<AssistantReply> {
   // The project data goes in front of the conversation as the first user turn.
+  // A check-in opens with the app's own question, which joins the model's first turn so the roles keep alternating.
+  const opener = messages[0]?.role === 'assistant' ? '\n\n' + messages[0].content : ''
   const turns: ChatMessage[] = [
-    { role: 'user', content: `Today is ${today}. Here is my current project data:\n${context || '{}'}` },
-    { role: 'assistant', content: 'Got it. I have your project data.' },
-    ...messages,
+    { role: 'user', content: `${calendar(context)} Here is my current project data:\n${context || '{}'}` },
+    { role: 'assistant', content: 'Got it. I have your project data.' + opener },
+    ...(opener ? messages.slice(1) : messages),
   ]
   const request = {
     contents: turns.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
-    config: { systemInstruction: SYSTEM, responseMimeType: 'application/json', responseJsonSchema: OUTPUT_SCHEMA, maxOutputTokens: 8192 },
+    config: { systemInstruction: systemFor(checkin), responseMimeType: 'application/json', responseJsonSchema: OUTPUT_SCHEMA, maxOutputTokens: 8192 },
   }
   const { value: res, model, attempts } = await withFallback((model, timeoutMs) =>
     ai.models.generateContent({ model, ...request, config: { ...request.config, abortSignal: AbortSignal.timeout(timeoutMs) } }))
   console.log('Gemini answered', JSON.stringify(attempts))
   const debug = { model, attempts }
   const text = res.text ?? ''
-  let parsed: { reply?: unknown; suggestions?: unknown; new_projects?: unknown }
+  let parsed: { reply?: unknown; suggestions?: unknown; step_changes?: unknown; new_projects?: unknown }
   try { parsed = JSON.parse(text) } catch {
-    return { reply: text ? 'My answer came back garbled. Try asking again.' : "Sorry, I couldn't answer that one. Try asking another way.", suggestions: [], new_projects: [], debug }
+    return { reply: text ? 'My answer came back garbled. Try asking again.' : "Sorry, I couldn't answer that one. Try asking another way.", suggestions: [], step_changes: [], new_projects: [], debug }
   }
   return { reply: typeof parsed.reply === 'string' ? parsed.reply : '', suggestions: cleanSuggestions(parsed.suggestions, projectIdsIn(context)),
-    new_projects: cleanNewProjects(parsed.new_projects, projectNamesIn(context)), debug }
+    step_changes: cleanStepChanges(parsed.step_changes, stepIdsIn(context)), new_projects: cleanNewProjects(parsed.new_projects, projectNamesIn(context)), debug }
 }
 
 const SUMMARY_SYSTEM = `You shorten software project descriptions for small cards.
@@ -310,7 +379,7 @@ export async function POST(request: Request): Promise<Response> {
     const chat = short ? null : parseRequest(body, env)
     if (rateLimited()) throw new HttpError(429, 'Too many messages for now. Wait a few minutes (or until tomorrow) and try again.')
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
-    return json(200, short ? await summarize(ai, short) : await ask(ai, chat!.messages, chat!.context))
+    return json(200, short ? await summarize(ai, short) : await ask(ai, chat!.messages, chat!.context, chat!.checkin))
   } catch (e) {
     if (e instanceof HttpError) return json(e.status, { error: e.message })
     if (e instanceof AllModelsBusy) return json(503, { debug: { attempts: (e as AllModelsBusy & { attempts?: Attempt[] }).attempts }, error: e.status === 429

@@ -212,6 +212,9 @@ main.band{padding-bottom:96px}
 .ai-sug-why{font-size:15px}
 .ai-sug button{margin-top:4px;min-height:38px}
 .ai-added{color:var(--coi);font-weight:600;margin-top:4px}
+.ai-added button{margin:0 0 0 4px;min-height:44px}
+.ai-quick{display:flex;flex-wrap:wrap;gap:8px}
+.ai-quick .ai-chip{min-height:44px}
 .ai-err{margin:0;padding:8px 12px;background:light-dark(#fde8e6,#3a1414);color:var(--warn)}
 .ai-input{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
 .ai-input textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--bg)}
