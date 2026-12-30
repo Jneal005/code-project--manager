@@ -54,7 +54,7 @@ Nothing is a manual number.
 | github_items | Which pull requests and issues the GitHub sync already brought in, and the row each became |
 | reminders | "Work on X at 5pm" (feature comes later) |
 
-Every row has a `user_id`, and Row Level Security means each signed-in person sees only their own rows.
+Who can read and write them is decided by the lock, see "Google sign-in and the lock".
 Schema: [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql).
 Never reset data: change the schema with a new migration file that keeps existing rows.
 
@@ -67,7 +67,7 @@ Never reset data: change the schema with a new migration file that keeps existin
 3. **Vercel**: import this GitHub repo at vercel.com/new (framework: Vite). Under
    **Environment Variables** add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from Supabase
    **Project Settings > API**. Deploy.
-4. Run `supabase/migrations/0002_open_access.sql` in the SQL Editor (no login for now).
+4. Run `supabase/migrations/0002_open_access.sql` in the SQL Editor (open until you lock it).
 5. Run `supabase/seed.sql` to add the starting projects.
 6. Open the site's Priority, Focus or To-do page and use **Copy the setup code**, then paste it into the
    SQL Editor and run it. That single paste (built in `src/lib/setupSql.ts`) covers all three pages:
@@ -86,16 +86,29 @@ playlist. "(suggested)" marks a lane order Claude proposed that J hasn't confirm
 **Progress** still comes only from finished milestones. An idea with none shows 0%; a project past
 Idea with none shows "Progress not set yet" until its milestones are added.
 
-**No login for now:** anyone with the site link can see and edit. To bring the lock back later:
-create your user in Supabase (**Authentication > Users > Add user**, tick Auto Confirm), run
-`supabase/later/lock_to_owner.sql`, set `REQUIRE_LOGIN = true` in `src/lib/config.ts`, and push.
-Real multi-user accounts are on the Later list.
+## Google sign-in and the lock
+
+Until it is locked, anyone with the site link can see and edit everything. Once locked, only the owner's Google account can.
+
+1. **Google Cloud**: create a project, then an OAuth client of type *Web application* with the redirect URI
+   `https://<project ref>.supabase.co/auth/v1/callback`. Leave the app in *Testing* and add yourself as the only test user.
+2. **Supabase > Authentication > Sign In / Providers > Google**: switch it on and paste the client ID and secret (never into this repo).
+   Under **URL Configuration**, set the Site URL to the site's address.
+3. On the site, open **Lock this site** (the open padlock), sign in, copy the lock code and run it in the SQL editor.
+
+How it holds: `site_lock.owner` (migration 0013) stores one account id, and the lock code contains the id that is signed in, so it can't
+be run before sign-in works. Two layers check it: row level security on every table, and `site_lock.gate()`, which runs before each data API request.
+`api/_owner.ts` does the same check for the server functions; private data may only be returned on `'owner'`.
+
+- **Locked out?** Run `select site_lock.unlock();` in the SQL editor.
+- **New migrations** that add a table or function should end with the `site_lock.relock()` block from the end of 0012.
+- `user_id` stays empty on purpose: rows with it are deleted along with the account. Real multi-user accounts are on the Later list.
 
 ## AI assistant setup (free)
 
 The assistant runs in a Vercel server function (`api/assistant.ts`) and uses Google's Gemini API
 free tier. The key lives only there, as a Vercel environment variable, so it never reaches the
-browser or this public repo. There is no passcode, so anyone with the site link can use the chat.
+browser or this public repo. Once the site is locked only the owner can use the chat; until then anyone with the link can.
 The server allows at most 40 messages per 10 minutes and 300 per day, and the free tier has no
 billing attached, so the worst case is hitting the limit, not a bill. Google may use free-tier prompts to improve its products.
 
@@ -160,7 +173,7 @@ It only reads from GitHub, and brings each thing in once: a step un-ticked or a 
 [fine-grained token](https://github.com/settings/personal-access-tokens/new?name=Project+site+sync&expires_in=366) with access to public repositories only,
 and save it in Vercel as `GITHUB_TOKEN`, then redeploy. When it expires, sync says so.
 
-**Private repos:** the site has no login, so anything synced can be read by anyone with the link. A private repo is refused unless its
+**Private repos:** without the lock, anything synced can be read by anyone with the link. A private repo is refused unless its
 name is in the Vercel variable `GITHUB_PRIVATE_REPOS` (`owner/one, owner/two`), which visitors can't change. The token then also needs those repos
 selected, with read access to **Issues** and **Pull requests**.
 

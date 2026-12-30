@@ -56,4 +56,11 @@ const pick = sources.find(s => s.url && s.key && !urlProblem(s.url) && !keyProbl
 
 export const configured = Boolean(pick)
 export const fromSetupScreen = Boolean(pick?.setup)
-export const supabase = pick ? createClient(baseUrl(pick.url!), pick.key!.trim()) : null
+// pkce: Google's answer comes back as ?code=, because the part after # is this app's page address.
+export const supabase = pick ? createClient(baseUrl(pick.url!), pick.key!.trim(), { auth: { flowType: 'pkce' } }) : null
+
+/** Who is asking. Send these with every call to the site's own server functions (api/_owner.ts checks them). */
+export async function authHeaders(): Promise<Record<string, string>> {
+  const token = (await supabase?.auth.getSession())?.data.session?.access_token
+  return token ? { authorization: `Bearer ${token}` } : {}
+}

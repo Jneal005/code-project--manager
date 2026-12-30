@@ -4,13 +4,14 @@
 // place that holds the AI key (GEMINI_API_KEY, from Google AI Studio's free
 // tier), so the key never reaches visitors or the public GitHub repo.
 //
-// No passcode (J's choice, 2026-12-22): anyone with the site link can chat.
-// Protection that remains:
+// Once the site is locked (migration 0013) only its owner can chat. Until then
+// anyone with the link can. Also:
 //   1. Per-server request limits (per 10 minutes and per day), and size limits
 //      on what can be sent.
 //   2. The free tier has no billing, so the worst case is hitting Google's
 //      daily request limit, not a bill.
 import { ApiError, GoogleGenAI } from '@google/genai'
+import { siteAccess, type Access } from './_owner.js'
 
 // Set GEMINI_MODEL in Vercel to switch models without a code change.
 // gemini-3.5-flash-lite: live tests on 2026-12-22 answered in 1 to 3 s, while
@@ -372,6 +373,9 @@ const json = (status: number, data: unknown) =>
 
 export async function POST(request: Request): Promise<Response> {
   try {
+    let access: Access
+    try { access = await siteAccess(request) } catch { throw new HttpError(503, 'Could not check who is signed in. Try again in a minute.') }
+    if (access !== 'owner' && access !== 'open') throw new HttpError(401, 'Sign in as the owner to use the assistant.')
     let body: unknown
     try { body = await request.json() } catch { throw new HttpError(400, 'The request was not valid JSON.') }
     const env = { apiKey: process.env.GEMINI_API_KEY }

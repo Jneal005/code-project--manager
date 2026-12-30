@@ -1,4 +1,4 @@
-import { Bug, CalendarDays, House, LayoutGrid, ListOrdered, ListTodo, Plus, Timer } from 'lucide-react'
+import { Bug, CalendarDays, House, LayoutGrid, ListOrdered, ListTodo, LockKeyholeOpen, LogOut, Plus, Timer } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { STAGES, type Project } from '../lib/types'
 import { ThemeToggle } from './ThemeToggle'
@@ -15,8 +15,8 @@ const PAGES = [
 ]
 
 /** Stays at the top on every page. Without onNew (signed out, setup) only the name and theme show. */
-export function Header({ route = '', projects = [], email, onNew, onPassword }: {
-  route?: string; projects?: Project[]; email?: string; onNew?: () => void; onPassword?: () => void
+export function Header({ route = '', projects = [], email, onNew, locked }: {
+  route?: string; projects?: Project[]; email?: string; onNew?: () => void; locked?: boolean
 }) {
   const current = route === 'board' ? 'library' : route === 'today' ? '' : route
   // The page changes under a header that never moves, so start the new page from its top.
@@ -37,10 +37,9 @@ export function Header({ route = '', projects = [], email, onNew, onPassword }: 
         </nav>}
         <div className="hd-acts">
           <ThemeToggle />
-          {onPassword && <>
-            <button type="button" className="ghost" onClick={onPassword}>Set password</button>
-            <button type="button" className="ghost" title={email} onClick={() => supabase!.auth.signOut()}>Sign out</button>
-          </>}
+          {onNew && (locked
+            ? <button type="button" className="ghost hd-icon" title={`Sign out ${email ?? ''}`} aria-label="Sign out" onClick={() => supabase!.auth.signOut({ scope: 'local' })}><LogOut size={20} aria-hidden="true" /></button>
+            : <a className="hd-icon" href="#lock" title="Not locked: anyone with the link can edit" aria-label="Lock this site"><LockKeyholeOpen size={20} aria-hidden="true" /></a>)}
           {onNew && <button type="button" className="pri hd-new" aria-label="New project" onClick={onNew}><Plus size={18} aria-hidden="true" /><span>New project</span></button>}
         </div>
       </div>

@@ -102,3 +102,8 @@ revoke all on function public.github_apply(uuid, text, bigint, timestamptz, json
 grant execute on function public.github_apply(uuid, text, bigint, timestamptz, jsonb, jsonb) to anon, authenticated;
 
 notify pgrst, 'reload schema';
+
+-- If the site is locked to its owner (0013), put the lock back over what this file just opened.
+do $$ begin
+  if to_regprocedure('site_lock.relock()') is not null then perform site_lock.relock(); end if;
+end $$;

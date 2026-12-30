@@ -12,8 +12,7 @@ import { Library } from './components/Library'
 import { ProjectPage } from './components/ProjectPage'
 import { ProjectForm, type FormState, type ProjectFields } from './components/ProjectForm'
 import { PlaylistPicker } from './components/PlaylistPicker'
-import { Login, SetPassword, Setup } from './components/Login'
-import { Modal } from './components/Modal'
+import { LockPage, Login, Setup } from './components/Login'
 import { Assistant } from './components/Assistant'
 import { Header } from './components/Header'
 import { PriorityPage } from './components/Priority'
@@ -24,7 +23,7 @@ import { TodoPage, type TodoFields } from './components/Todos'
 import { ProblemsPage, type ProblemFields } from './components/Problems'
 import { statusPatch } from './lib/problems'
 import { FocusBar } from './components/FocusBar'
-import { REQUIRE_LOGIN } from './lib/config'
+import { useAccess } from './lib/access'
 
 export type Actions = ReturnType<typeof useActions>
 
@@ -232,11 +231,10 @@ function useActions(write: ReturnType<typeof useDb>['write'], reload: ReturnType
 /** Any other address opens Home. */
 const PAGES = ['library', 'board', 'priority', 'focus', 'todo', 'problems', 'today']
 
-function Signed({ session }: { session: Session | null }) {
+function Signed({ session, locked }: { session: Session | null; locked: boolean }) {
   const { db, loaded, missing, error, setError, write, reload } = useDb(session ? session.user.id : 'open')
   const [form, setForm] = useState<FormState>(null)
   const [picker, setPicker] = useState<string | null>(null)
-  const [pwOpen, setPwOpen] = useState(false)
   const act = useActions(write, reload, setForm, setPicker)
   const route = useRoute()
   const closeForm = useCallback(() => setForm(null), [])
@@ -261,7 +259,7 @@ function Signed({ session }: { session: Session | null }) {
 
   return (
     <>
-      <Header route={checkin ? '' : calendar ? 'calendar' : route} projects={db.projects} email={session?.user.email} onNew={act.create} onPassword={session ? () => setPwOpen(true) : undefined} />
+      <Header route={checkin ? '' : calendar ? 'calendar' : route} projects={db.projects} email={session?.user.email} onNew={act.create} locked={locked} />
       <FocusBar db={db} act={act} />
       {error && <p className="band err" role="alert">{error} <button type="button" className="ghost" onClick={() => setError('')}>Dismiss</button></p>}
       {projectId ? <ProjectPage db={db} id={projectId} loaded={loaded} act={act} focusReady={focusReady} />
@@ -283,24 +281,18 @@ function Signed({ session }: { session: Session | null }) {
       <PlaylistPicker db={db} projectId={picker} act={act} onClose={() => setPicker(null)} />
       {/* One chat for the whole site: the page itself on Home, a floating panel elsewhere. */}
       {(loaded || home) && <Assistant db={db} loaded={loaded} home={home} projectId={projectId} checkin={checkin} act={act} />}
-      <Modal open={pwOpen} onClose={() => setPwOpen(false)} title="Set password">
-        {pwOpen && <SetPassword onDone={() => setPwOpen(false)} />}
-      </Modal>
     </>
   )
 }
 
 export default function App() {
-  const [session, setSession] = useState<Session | null | undefined>(undefined)
-  useEffect(() => {
-    if (!supabase) return
-    supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
-    return () => data.subscription.unsubscribe()
-  }, [])
+  const { session, access, error, notice, setNotice, check } = useAccess()
+  const route = useRoute()
   if (!configured) return <><Header /><Setup /></>
-  if (!REQUIRE_LOGIN) return <Signed session={null} />
-  if (session === undefined) return <Header />
-  if (!session) return <><Header /><Login />{fromSetupScreen && <p className="band center-note"><button type="button" className="ghost" onClick={() => { clearConnection(); location.reload() }}>Change database connection</button></p>}</>
-  return <Signed session={session} />
+  const note = notice && <p className="band err" role="alert">{notice} <button type="button" className="ghost" onClick={() => setNotice('')}>Dismiss</button></p>
+  if (error && !access) return <><Header /><p className="band err" role="alert">{error} <button type="button" className="ghost" onClick={() => void check()}>Try again</button></p></>
+  if (session === undefined || !access) return <Header />
+  if (access === 'open' && route === 'lock') return <><Header />{note}<LockPage session={session} recheck={check} /></>
+  if (access === 'signed_out' || access === 'other') return <><Header />{note}<Login session={access === 'other' ? session : null} />{fromSetupScreen && <p className="band center-note"><button type="button" className="ghost" onClick={() => { clearConnection(); location.reload() }}>Change database connection</button></p>}</>
+  return <>{note}<Signed session={session} locked={access === 'owner'} /></>
 }

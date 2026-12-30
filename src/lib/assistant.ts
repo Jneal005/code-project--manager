@@ -91,7 +91,8 @@ const CLIENT_TIMEOUT_MS = 70000
 async function post<T>(body: object): Promise<T> {
   let res: Response
   try {
-    res = await fetch('/api/assistant', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+    const { authHeaders } = await import('./supabase') // here, so the tests can load this file without a browser
+    res = await fetch('/api/assistant', { method: 'POST', headers: { 'content-type': 'application/json', ...await authHeaders() }, body: JSON.stringify(body),
       signal: AbortSignal.timeout(CLIENT_TIMEOUT_MS) })
   } catch (e) {
     if ((e as Error)?.name === 'TimeoutError') throw new AssistantError(504, 'No answer came back in time. The free AI may be busy. Try again in a minute.')
