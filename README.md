@@ -170,12 +170,12 @@ Link a project to its repo on the project page. The site checks linked repos whe
 It only reads from GitHub, and brings each thing in once: a step un-ticked or a problem deleted on the site stays that way.
 
 **Key:** public repos work without one, but GitHub allows very few requests that way. Create a
-[fine-grained token](https://github.com/settings/personal-access-tokens/new?name=Project+site+sync&expires_in=366) with access to public repositories only,
-and save it in Vercel as `GITHUB_TOKEN`, then redeploy. When it expires, sync says so.
+[fine-grained token](https://github.com/settings/personal-access-tokens/new?name=Project+site+sync&expires_in=366&issues=read&pull_requests=read)
+with read access to **Issues** and **Pull requests**, for all your repositories (or only public ones, if you never link a private one).
+Save it in Vercel as `GITHUB_TOKEN`, then redeploy. When it expires, sync says so.
 
-**Private repos:** without the lock, anything synced can be read by anyone with the link. A private repo is refused unless its
-name is in the Vercel variable `GITHUB_PRIVATE_REPOS` (`owner/one, owner/two`), which visitors can't change. The token then also needs those repos
-selected, with read access to **Issues** and **Pull requests**.
+**Private repos** are read only for the signed-in owner of a locked site; until then they are refused. If you ever remove the lock,
+what private repos already synced becomes readable by anyone with the link.
 
 ## Local development
 
