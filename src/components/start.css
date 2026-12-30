@@ -19,3 +19,14 @@
 .start-tips .ai-chip{min-height:44px;background:transparent;color:var(--mut)}
 .start-today{justify-self:center;align-self:center;color:var(--mut);min-height:44px;align-content:center}
 .start .ai-err{border-radius:10px;margin-bottom:8px}
+/* The question that floats under the greeting. */
+.ask{display:grid;justify-items:center;gap:10px}
+.ask-wait{min-height:98px}
+.ask-q{border:0;background:none;color:var(--coi);font-size:clamp(18px,2.4vw,22px);font-weight:500;line-height:1.4;min-height:44px;height:auto;max-width:34em;padding:6px 12px;white-space:normal;text-wrap:balance;text-align:center;cursor:pointer;animation:ask-in .7s ease-out,ask-float 6s ease-in-out .7s infinite}
+.ask-q:hover,.ask-q:focus-visible{animation-play-state:paused;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
+.ask-row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px;color:var(--mut)}
+.ask-row select{width:auto;max-width:220px;min-height:44px;border-color:transparent;background:transparent;color:var(--mut);padding:0 8px}
+.ask-row .ghost{color:var(--mut);min-height:44px}
+@keyframes ask-in{from{opacity:0;transform:translateY(14px)}}
+@keyframes ask-float{50%{transform:translateY(-9px)}}
+@media (prefers-reduced-motion:reduce){.ask-q{animation:none}}

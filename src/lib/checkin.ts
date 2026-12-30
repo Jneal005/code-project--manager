@@ -1,5 +1,5 @@
 import type { Project, RoadmapItem } from './types'
-import type { StepChange } from './assistant'
+import type { ChatMessage, ProgressNote, StepChange } from './assistant'
 import { nextStep } from './roadmap'
 import { fmtDate, toDate } from './util'
 
@@ -19,6 +19,16 @@ export const checkinAnswers = (project: Project, items: RoadmapItem[], now = new
   const step = nextStep(items.filter(i => i.project_id === project.id), now)?.item
   return [...(step ? [`I finished "${step.title}"`] : []), 'Help me plan the next steps', 'Nothing new today']
 }
+
+/** The history row for a progress note. A "where I left off" note it replaces is kept in the text, so it is never lost. */
+export const noteBody = (n: ProgressNote, before: string) =>
+  [n.details, n.left_off && before.trim() && before.trim() !== n.left_off ? `Left off before this: ${before.trim()}` : ''].filter(Boolean).join('\n\n')
+
+/** Switching projects puts two of the app's messages in a row. The AI needs the roles to alternate, so they are joined. */
+export const joinTurns = (list: ChatMessage[]) => list.reduce<ChatMessage[]>((out, m) => {
+  const last = out[out.length - 1]
+  return last?.role === m.role ? [...out.slice(0, -1), { role: m.role, content: last.content + '\n\n' + m.content }] : [...out, m]
+}, [])
 
 /** What to save for a change, and the values it replaces, so it can be undone. */
 export function changePatch(step: RoadmapItem, c: StepChange) {

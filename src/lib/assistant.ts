@@ -7,8 +7,10 @@ export interface ChatMessage { role: 'user' | 'assistant'; content: string }
 export interface Suggestion { project_id: string; title: string; is_milestone: boolean; priority: number; due_date: string | null; why: string; asked?: boolean }
 /** A change to a step that already exists. null leaves that part alone; due_date '' removes the deadline. */
 export interface StepChange { step_id: string; status: RoadmapItem['status'] | null; due_date: string | null; is_milestone: boolean | null; why: string; asked?: boolean }
+/** What J reported in a check-in. left_off replaces the project's "where I left off" note; '' leaves it alone. */
+export interface ProgressNote { project_id: string; title: string; details: string; left_off: string }
 export interface NewProject { name: string; description: string; stage: Stage; why: string }
-export interface AssistantReply { reply: string; suggestions: Suggestion[]; stepChanges: StepChange[]; newProjects: NewProject[] }
+export interface AssistantReply { reply: string; suggestions: Suggestion[]; stepChanges: StepChange[]; newProjects: NewProject[]; notes: ProgressNote[] }
 
 /** Must stay under the server's cap (MAX_CONTEXT_CHARS in api/assistant.ts). */
 export const CONTEXT_BUDGET = 100000
@@ -104,13 +106,14 @@ async function post<T>(body: object): Promise<T> {
   return data
 }
 
-/** checkin: J came from a check-in notification, so what they state is saved without a tap. */
+/** checkin: J is answering a question the app asked, so what they state is saved without a tap. */
 export async function askAssistant(messages: ChatMessage[], context: string, checkin = false): Promise<AssistantReply> {
   const data = await post<Partial<AssistantReply>>({ messages, context, checkin })
-  const raw = data as unknown as { new_projects?: NewProject[]; step_changes?: StepChange[] }
+  const raw = data as unknown as { new_projects?: NewProject[]; step_changes?: StepChange[]; progress_notes?: ProgressNote[] }
   return { reply: data.reply ?? '', suggestions: Array.isArray(data.suggestions) ? data.suggestions : [],
     stepChanges: Array.isArray(raw.step_changes) ? raw.step_changes : [],
-    newProjects: Array.isArray(raw.new_projects) ? raw.new_projects : [] }
+    newProjects: Array.isArray(raw.new_projects) ? raw.new_projects : [],
+    notes: Array.isArray(raw.progress_notes) ? raw.progress_notes : [] }
 }
 
 export interface Summary { summary: string; tags: string[] }

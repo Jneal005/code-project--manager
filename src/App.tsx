@@ -3,7 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import { clearConnection, configured, fromSetupScreen, supabase } from './lib/supabase'
 import { useDb } from './lib/data'
 import { LANES, type Db, type Idea, type Lane, type Project, type RoadmapItem, type Update } from './lib/types'
-import { deleteEffects, hasLanes, laneLabel } from './lib/util'
+import { deleteEffects, hasLanes, laneLabel, today } from './lib/util'
 import { hasTags } from './lib/tags'
 import { askFrom, dueForSync, fetchRepo, prRow, syncText, type SyncCounts } from './lib/github'
 import { TodayPage } from './components/Today'
@@ -21,6 +21,8 @@ import type { FocusFields } from './components/FocusForm'
 import { FocusPage } from './components/Focus'
 import { TodoPage, type TodoFields } from './components/Todos'
 import { ProblemsPage, type ProblemFields } from './components/Problems'
+import type { ProgressNote } from './lib/assistant'
+import { noteBody } from './lib/checkin'
 import { statusPatch } from './lib/problems'
 import { FocusBar } from './components/FocusBar'
 import { useAccess } from './lib/access'
@@ -152,6 +154,22 @@ function useActions(write: ReturnType<typeof useDb>['write'], reload: ReturnType
       ? sb.from('playlist_projects').upsert({ playlist_id, project_id, position: Date.now() })
       : sb.from('playlist_projects').delete().eq('playlist_id', playlist_id).eq('project_id', project_id)),
     addUpdate: (u: Omit<Update, 'id' | 'created_at'>) => write(['updates'], () => sb.from('updates').insert(u)),
+    /** Saves a check-in's progress note as a dated update, then the "where I left off" note if J said where they stopped. */
+    saveNote: async (id: string, n: ProgressNote, p: Project) => {
+      const ok = await write(['updates'], () => sb.from('updates').insert({ id, project_id: p.id, date: today(), version: '', title: n.title, body: noteBody(n, p.where_left_off) }))
+      if (!ok) return false
+      const patch = { ...(n.left_off ? { where_left_off: n.left_off } : {}), updated_at: now() }
+      if (await write(['projects'], () => sb.from('projects').update(patch).eq('id', p.id))) return true
+      // All or nothing, so trying again can't leave two copies.
+      await sb.from('updates').delete().eq('id', id)
+      await reload(['updates'])
+      return false
+    },
+    /** The old "where I left off" comes back only if nobody changed it since. */
+    undoNote: async (id: string, n: ProgressNote, before: string) => {
+      if (n.left_off && !await write(['projects'], () => sb.from('projects').update({ where_left_off: before }).eq('id', n.project_id).eq('where_left_off', n.left_off))) return false
+      return write(['updates'], () => sb.from('updates').delete().eq('id', id))
+    },
     saveBlock: (f: FocusFields, old?: FocusBlock) => write(['focus_blocks'], () => old
       ? sb.from('focus_blocks').update(f).eq('id', old.id) : sb.from('focus_blocks').insert(f)),
     /** Begin now and keep the planned length. */
