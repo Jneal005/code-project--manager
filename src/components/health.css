@@ -1,0 +1,8 @@
+.health{display:inline-flex;gap:6px;align-items:center;color:var(--hc);border-color:currentColor;font-weight:600}
+.health::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.on_track{--hc:light-dark(#17693a,#7fd8a0)}
+.at_risk{--hc:var(--warn)}
+.stalled{--hc:light-dark(#855000,#f2c063)}
+.fig b.health-fig{color:var(--hc,inherit)}
+/* The main project card is blue, so the label brings its own background. */
+.hm-role .health{margin-left:8px;background:var(--card)}

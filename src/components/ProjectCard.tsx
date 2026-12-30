@@ -1,8 +1,10 @@
 import type { Actions } from '../App'
 import { STAGES, type Db, type Project } from '../lib/types'
+import { health } from '../lib/health'
 import { nextStep } from '../lib/roadmap'
 import { cardText, fmtDate, laneText, plural, roleLabel, stageLabel, stats } from '../lib/util'
 import { CardMenu } from './CardMenu'
+import { HealthTag } from './HealthTag'
 import { StageIcon } from './StageIcon'
 
 const TAGS_SHOWN = 3
@@ -25,7 +27,8 @@ export function ProjectCard({ db, p, act, onTag }: { db: Db; p: Project; act: Ac
         </div>
       </div>
       {text && <p className="desc clamp">{text}</p>}
-      {(p.lane || p.focus_role || p.archived || tags.length > 0) && <div className="row tags">
+      {(p.lane || p.focus_role || p.archived || tags.length > 0 || health(db, p).health) && <div className="row tags">
+        <HealthTag db={db} p={p} />
         {p.lane && <span className={'tag lane lane-' + p.lane} title={p.lane_suggested ? 'Suggested order, not confirmed yet' : undefined}>{laneText(p)}</span>}
         {p.focus_role && <span className="tag">{roleLabel(p.focus_role)} project</span>}
         {p.archived && <span className="tag">Archived</span>}
