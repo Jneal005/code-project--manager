@@ -4,6 +4,7 @@ import type { Db } from '../lib/types'
 import { featureList, fmtDate, laneText, roleLabel, stageLabel, stats, toDate, today } from '../lib/util'
 import { Pipeline } from './Pipeline'
 import { Roadmap } from './Roadmap'
+import { ProjectProblems } from './Problems'
 import { ProjectTodos } from './Todos'
 import { ProjectFocus } from './Focus'
 
@@ -54,6 +55,7 @@ export function ProjectPage({ db, id, loaded, act, focusReady }: { db: Db; id: s
           {p.notes && <section><h3>Notes</h3><p>{p.notes}</p></section>}
         </div>}
         <Roadmap db={db} projectId={p.id} act={act} />
+        <ProjectProblems key={'pb-' + p.id} db={db} projectId={p.id} act={act} />
         <ProjectTodos db={db} projectId={id} act={act} />
         <ProjectFocus key={p.id} db={db} ready={loaded && focusReady} act={act} projectId={p.id} />
         <div className="cols">
@@ -93,7 +95,7 @@ export function ProjectPage({ db, id, loaded, act, focusReady }: { db: Db; id: s
                 <button type="button" className="ghost" aria-label="Delete comment" onClick={() => confirm('Delete this comment?') && act.deleteComment(c.id)}>✕</button></li>)}
               {!cms.length && <li className="muted c">No comments yet.</li>}
             </ul>
-            <p className="note">Problems &amp; Solutions, Reminders and the AI roadmap come in the next steps.</p>
+            <p className="note">Reminders and the AI roadmap come in the next steps.</p>
           </section>
         </div>
       </div>

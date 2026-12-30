@@ -41,7 +41,8 @@ export interface Idea { id: string; text: string; promoted_project_id: string | 
 export interface Comment { id: string; parent_type: 'project' | 'problem'; parent_id: string; body: string; created_at: string }
 export interface Update { id: string; project_id: string; date: string; version: string; title: string; body: string; created_at: string }
 export interface RoadmapItem { id: string; project_id: string; title: string; status: 'todo' | 'doing' | 'done'; is_milestone: boolean; priority: number; position: number; due_date: string | null }
-export interface Problem { id: string; project_id: string; title: string; severity: string; status: 'open' | 'investigating' | 'solved'; solution: string; created_at: string }
+export type Severity = 'low' | 'medium' | 'high' | 'critical'
+export interface Problem { id: string; project_id: string; title: string; severity: Severity; status: 'open' | 'investigating' | 'solved'; solution: string; created_at: string; solved_at: string | null }
 export interface Reminder { id: string; project_id: string | null; remind_at: string; note: string; done: boolean }
 
 /** Time set aside for a project. starts_at/ends_at are the timer: it runs whenever now is between them. */
