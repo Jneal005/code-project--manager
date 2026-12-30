@@ -3,8 +3,8 @@ import type { Db, FocusBlock } from '../lib/types'
 import { ALERTS, MIN, dateKey, hasAlerts, nextSlot, overlaps, span, timeKey, timeRange, toRange } from '../lib/focus'
 import { ordered } from '../lib/roadmap'
 
-/** reschedule: the block was missed, so suggest a new time for it. */
-export type FocusDraft = { block?: FocusBlock; projectId?: string; startNow?: boolean; reschedule?: boolean }
+/** reschedule: the block was missed, so suggest a new time for it. date: the day to plan a new block on. */
+export type FocusDraft = { block?: FocusBlock; projectId?: string; startNow?: boolean; reschedule?: boolean; date?: string }
 export type FocusFields = Pick<FocusBlock, 'project_id' | 'task' | 'starts_at' | 'ends_at' | 'alert_minutes'> & { status?: FocusBlock['status'] }
 
 const LENGTHS = [25, 50, 60, 90]
@@ -15,13 +15,15 @@ function lastAlert() {
   try { const v = localStorage.getItem(LAST_ALERT); return v === null ? 10 : Number(v) } catch { return 10 }
 }
 
-function initial({ block, projectId, startNow, reschedule }: FocusDraft) {
+function initial({ block, projectId, startNow, reschedule, date }: FocusDraft) {
   let from: Date, to: Date
   if (block && reschedule) ({ from, to } = nextSlot(block, Date.now()))
   else if (block) { from = new Date(block.starts_at); to = new Date(block.ends_at) }
   else {
     from = new Date(); from.setSeconds(0, 0)
-    if (!startNow) from.setHours(from.getHours() + 1, 0)
+    // Another day starts at 9 AM; today starts at the next full hour.
+    if (date && date !== dateKey(from)) from = toRange(date, '09:00', '10:00')?.from ?? from
+    else if (!startNow) from.setHours(from.getHours() + 1, 0)
     to = new Date(+from + 60 * MIN)
   }
   return { project: block?.project_id ?? projectId ?? '', task: block?.task ?? '', date: dateKey(from), from: timeKey(from), to: timeKey(to), alert: block ? block.alert_minutes ?? 0 : lastAlert() }

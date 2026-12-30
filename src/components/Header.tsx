@@ -1,4 +1,4 @@
-import { House, LayoutGrid, ListOrdered, ListTodo, Plus, Timer } from 'lucide-react'
+import { CalendarDays, House, LayoutGrid, ListOrdered, ListTodo, Plus, Timer } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { STAGES, type Project } from '../lib/types'
 import { ThemeToggle } from './ThemeToggle'
@@ -10,6 +10,7 @@ const PAGES = [
   { route: 'priority', label: 'Priority', Icon: ListOrdered },
   { route: 'focus', label: 'Focus', Icon: Timer },
   { route: 'todo', label: 'To-do', Icon: ListTodo },
+  { route: 'calendar', label: 'Calendar', Icon: CalendarDays },
 ]
 
 /** Stays at the top on every page. Without onNew (signed out, setup) only the name and theme show. */

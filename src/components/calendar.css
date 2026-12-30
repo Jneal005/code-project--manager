@@ -1,0 +1,83 @@
+.k-focus{--k:#1240e0;--kt:#fff}
+.k-step{--k:#ffcf33;--kt:#2b2000}
+.k-todo{--k:light-dark(#d5deff,#26335f);--kt:light-dark(#0b2a9c,#dfe6ff)}
+.k-update{--k:transparent;--kt:var(--mut)}
+.cal-head{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin-bottom:18px}
+.cal-head h2{font-size:clamp(32px,5vw,48px)}
+.cal-arrow{display:grid;place-items:center;width:44px;padding:0}
+.cal-kinds{margin-left:auto}
+.cal-kind{display:inline-flex;gap:8px;align-items:center;padding:0 14px 0 10px;border-radius:999px;font-size:15px}
+.cal-kind i{display:grid;place-items:center;width:24px;height:24px;border-radius:6px;background:var(--k);color:var(--kt)}
+.cal-kind.k-update i{border:1px solid var(--line)}
+.cal-kind[aria-pressed=false]{color:var(--mut);text-decoration:line-through;border-style:dashed}
+.cal-kind[aria-pressed=false] i{background:transparent;color:var(--mut)}
+.cal-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,400px);gap:24px;align-items:start}
+.cal{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cal th{padding:8px 10px;text-align:left;font-size:14px;font-weight:500;color:var(--mut);background:var(--zone)}
+.cal td{padding:0;border-top:1px solid var(--line);height:122px;vertical-align:top}
+.cal td+td{border-left:1px solid var(--line)}
+/* The table row sets the height; the button fills it. */
+.cal tr{height:122px}
+.cal thead tr{height:auto}
+.cal-day{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:3px;width:100%;height:100%;min-height:122px;padding:6px;border:0;border-radius:0;background:var(--card);text-align:left;white-space:normal}
+.cal-day:hover{background:var(--zone)}
+.cal-day.out{background:var(--bg)}
+.cal-day.out .cal-n{color:var(--mut);font-weight:400}
+.cal-day.out .cal-chip{opacity:.6}
+.cal-day[aria-pressed=true]{background:var(--zone);box-shadow:inset 0 0 0 2px var(--coi)}
+.cal-day:focus-visible{outline-offset:-3px}
+.cal-n{display:grid;place-items:center;align-self:flex-start;min-width:28px;height:28px;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.cal-day.today .cal-n{border-radius:50%;background:var(--co);color:#fff}
+.cal-chip{display:flex;gap:5px;align-items:center;padding:1px 6px;border-radius:5px;background:var(--k);color:var(--kt);font-size:13px;line-height:20px}
+.cal-chip svg{flex:none}
+.cal-chip>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cal-chip b{font-weight:600}
+.cal-chip.done>span,.cal-chip.skipped>span{text-decoration:line-through}
+.cal-chip.k-focus.done>span{text-decoration:none}
+.cal-chip.skipped{background:transparent;color:var(--mut);box-shadow:inset 0 0 0 1px var(--line)}
+.cal-chip.late{background:light-dark(#fde8e6,#3a1414);color:var(--warn)}
+.cal-more{padding-left:6px;font-size:13px;color:var(--mut)}
+.cal-panel{display:grid;gap:18px;position:sticky;top:calc(var(--hd-h) + 16px)}
+.cal-ph{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
+.cal-ph h3{font-size:22px}
+.cal-group{display:grid;gap:8px}
+.cal-group h4{margin:0;font-size:15px;font-weight:600;color:var(--mut)}
+.cal-group .feed{margin:0}
+.cal-group .feed .b{color:var(--mut);font-size:15px}
+.cal-panel .fb-time,.cal-panel .fb-what{flex-basis:100%}
+.cal-panel .step-main{flex-basis:200px}
+.cal-add{padding:14px;border-radius:12px;background:var(--zone)}
+.cal-add form{display:grid;gap:6px}
+.cal-add summary{cursor:pointer;color:var(--coi);min-height:44px;align-content:center}
+.cal-undated{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.cal-undated li{display:flex;gap:10px;align-items:center;padding:6px 6px 6px 12px;border-radius:8px;background:var(--card);font-size:15px}
+.cal-undated li span{flex:1;overflow-wrap:anywhere}
+@media (max-width:1100px){
+.cal-body{grid-template-columns:minmax(0,1fr)}
+.cal-panel{position:static}
+.cal-kinds{margin-left:0}
+}
+/* A phone has no room for words in a day: bars show what is there, the list below says it. */
+@media (max-width:700px){
+.cal-head{gap:10px 12px;justify-content:space-between}
+.cal-head h2{font-size:21px}
+.cal-head .cal-arrow{width:40px}
+.cal-head .row{gap:6px;flex-wrap:nowrap}
+.cal-head .row button{padding-inline:10px}
+.cal-head .row .cal-arrow{padding:0}
+.cal-kinds{gap:6px}
+.cal-kind{padding:0 10px 0 6px;font-size:14px}
+.cal th{padding:6px 0;text-align:center;font-size:13px}
+.cal tr,.cal td{height:62px}
+.cal thead tr{height:auto}
+.cal-day{min-height:62px;align-items:center;padding:4px 5px}
+.cal-n{align-self:center}
+.cal-chip{width:100%;height:5px;padding:0;border-radius:3px;flex:none}
+.cal-chip.k-todo{background:light-dark(#7390ff,#8aa2ff)}
+.cal-chip.k-update{width:5px;background:var(--mut)}
+/* The filters are the key to the bars, so they match them. */
+.cal-kind.k-todo[aria-pressed=true] i{background:light-dark(#7390ff,#8aa2ff);color:#0b1a4a}
+.cal-chip.late{background:var(--warn)}
+.cal-chip>*{display:none}
+.cal-more{display:none}
+}
