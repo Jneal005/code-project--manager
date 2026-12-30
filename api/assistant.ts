@@ -35,8 +35,10 @@ export interface ChatMessage { role: 'user' | 'assistant'; content: string }
 export interface Suggestion { project_id: string; title: string; is_milestone: boolean; priority: number; due_date: string | null; why: string; asked: boolean }
 /** A change to an existing step. null leaves that part alone; due_date '' removes the deadline. */
 export interface StepChange { step_id: string; status: string | null; due_date: string | null; is_milestone: boolean | null; why: string; asked: boolean }
+/** What J reported in a check-in. left_off replaces the project's "where I left off" note; '' leaves it alone. */
+export interface ProgressNote { project_id: string; title: string; details: string; left_off: string }
 export interface NewProject { name: string; description: string; stage: string; why: string }
-export interface AssistantReply { reply: string; suggestions: Suggestion[]; step_changes: StepChange[]; new_projects: NewProject[]; debug?: { model: string; attempts: Attempt[] } }
+export interface AssistantReply { reply: string; suggestions: Suggestion[]; step_changes: StepChange[]; new_projects: NewProject[]; progress_notes: ProgressNote[]; debug?: { model: string; attempts: Attempt[] } }
 
 const SYSTEM = `You are the assistant inside J's "Code Project Management" app, a hub for J's software projects.
 You talk with J about their projects: where each one stands, what to build next, how best to approach it, and what is blocking it.
@@ -78,12 +80,16 @@ Use J's own words in status_note, key_features and notes; they are the best reco
 %MODE%
 Write "reply" in plain, friendly sentences. J is learning, so explain briefly when it helps. Keep it short: a few sentences or a short list.`
 
-const PROPOSE = `Nothing is saved until J taps the button on a suggestion or step change, so present them as proposals.`
+const PROPOSE = `Nothing is saved until J taps the button on a suggestion or step change, so present them as proposals. Leave "progress_notes" empty.`
 
-const CHECKIN = `This is a project check-in: J tapped a notification asking how much they have gotten done on the project in "looking_at_project_id" and whether they are adding anything else.
+const CHECKIN = `This is a project check-in: J is answering a question the app asked about the project in "looking_at_project_id". The question is your latest message before J's answer.
 Keep the talk on that project. In a short back and forth, find out what got done, what J is adding (next steps, milestones) and any deadlines. Ask at most one question per reply, the most useful one, and stop asking once J says that is all.
 When J asks for help planning or for ideas, put 2 to 4 concrete new steps in "suggestions" with asked false, based on the project's data, before asking anything.
-Anything with asked true is saved the moment you answer, and J can undo it. So when J says they finished, started, want to add or set a deadline for something, do it with asked true and say briefly that it is saved. Never say something is saved unless it is in this answer or was saved earlier in the chat. Items with asked false wait for J's tap, so call those ideas.`
+Anything with asked true is saved the moment you answer, and J can undo it. So when J says they finished, started, want to add or set a deadline for something, do it with asked true and say briefly that it is saved. Never say something is saved unless it is in this answer or was saved earlier in the chat. Items with asked false wait for J's tap, so call those ideas.
+"progress_notes" keeps what J reports in the project's dated history. Add one (at most one per answer) when J's latest message says something new about where the project stands: work done or partly done, a blocker, a decision, or where they stopped.
+- project_id: the project's exact id. title: what happened, under 80 characters, in J's words. details: anything more J said, or "". left_off: where J stopped or what they are stuck on, only if they said so, otherwise "".
+- Only facts J stated, never your own ideas or guesses. No note for "nothing new", "not yet", a question, a request for help, or something already noted in this chat.
+- It is saved right away like the rest. If J finished an existing step, use step_changes too.`
 
 const systemFor = (checkin: boolean) => SYSTEM.replace('%MODE%', checkin ? CHECKIN : PROPOSE)
 
@@ -92,7 +98,7 @@ const STAGE_KEYS = ['idea', 'planning', 'building', 'testing', 'launch', 'public
 const OUTPUT_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['reply', 'suggestions', 'step_changes', 'new_projects'],
+  required: ['reply', 'suggestions', 'step_changes', 'new_projects', 'progress_notes'],
   properties: {
     reply: { type: 'string', description: 'What to say to J.' },
     suggestions: {
@@ -140,6 +146,15 @@ const OUTPUT_SCHEMA = {
           stage: { type: 'string', enum: STAGE_KEYS },
           why: { type: 'string' },
         },
+      },
+    },
+    progress_notes: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['project_id', 'title', 'details', 'left_off'],
+        properties: { project_id: { type: 'string' }, title: { type: 'string' }, details: { type: 'string' }, left_off: { type: 'string' } },
       },
     },
   },
@@ -224,6 +239,18 @@ export function cleanNewProjects(raw: unknown, existingNames: Set<string>): NewP
     return [{ name, description: typeof r.description === 'string' ? r.description.trim().slice(0, 500) : '',
       stage: STAGE_KEYS.includes(r.stage as string) ? r.stage as string : 'idea', why: typeof r.why === 'string' ? r.why.trim() : '' }]
   }).slice(0, 3)
+}
+
+/** Keeps one titled note for a project that exists in the snapshot. */
+export function cleanNotes(raw: unknown, projectIds: Set<string>): ProgressNote[] {
+  if (!Array.isArray(raw)) return []
+  const text = (x: unknown, n: number) => typeof x === 'string' ? x.trim().slice(0, n) : ''
+  return raw.flatMap(x => {
+    const r = (x ?? {}) as Record<string, unknown>
+    const title = text(r.title, 140)
+    if (typeof r.project_id !== 'string' || !projectIds.has(r.project_id) || !title) return []
+    return [{ project_id: r.project_id, title, details: text(r.details, 1000), left_off: text(r.left_off, 500) }]
+  }).slice(0, 1)
 }
 
 function projectNamesIn(context: string) {
@@ -321,12 +348,13 @@ export async function ask(ai: GoogleGenAI, messages: ChatMessage[], context: str
   console.log('Gemini answered', JSON.stringify(attempts))
   const debug = { model, attempts }
   const text = res.text ?? ''
-  let parsed: { reply?: unknown; suggestions?: unknown; step_changes?: unknown; new_projects?: unknown }
+  let parsed: { reply?: unknown; suggestions?: unknown; step_changes?: unknown; new_projects?: unknown; progress_notes?: unknown }
   try { parsed = JSON.parse(text) } catch {
-    return { reply: text ? 'My answer came back garbled. Try asking again.' : "Sorry, I couldn't answer that one. Try asking another way.", suggestions: [], step_changes: [], new_projects: [], debug }
+    return { reply: text ? 'My answer came back garbled. Try asking again.' : "Sorry, I couldn't answer that one. Try asking another way.", suggestions: [], step_changes: [], new_projects: [], progress_notes: [], debug }
   }
   return { reply: typeof parsed.reply === 'string' ? parsed.reply : '', suggestions: cleanSuggestions(parsed.suggestions, projectIdsIn(context)),
-    step_changes: cleanStepChanges(parsed.step_changes, stepIdsIn(context)), new_projects: cleanNewProjects(parsed.new_projects, projectNamesIn(context)), debug }
+    step_changes: cleanStepChanges(parsed.step_changes, stepIdsIn(context)), new_projects: cleanNewProjects(parsed.new_projects, projectNamesIn(context)),
+    progress_notes: checkin ? cleanNotes(parsed.progress_notes, projectIdsIn(context)) : [], debug }
 }
 
 const SUMMARY_SYSTEM = `You shorten software project descriptions for small cards.
