@@ -1,5 +1,6 @@
 import { dateKey } from './focus'
 import type { Db, Project, RoadmapItem, Stage } from './types'
+import { groupProblems } from './problems'
 import { openTodos } from './todos'
 
 export interface ChatMessage { role: 'user' | 'assistant'; content: string }
@@ -57,7 +58,11 @@ export function buildContext(db: Db, focusId: string | null, now = new Date()) {
       recent_updates: db.updates.filter(u => u.project_id === p.id).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5)
         .map(u => ({ date: u.date, version: u.version, title: u.title, body: cut(u.body, 300) })),
       open_problems: db.problems.filter(x => x.project_id === p.id && x.status !== 'solved')
-        .map(x => ({ title: x.title, severity: x.severity, status: x.status })),
+        .map(x => ({ title: x.title, severity: x.severity, status: x.status, since: x.created_at.slice(0, 10),
+          latest_comments: db.comments.filter(c => c.parent_type === 'problem' && c.parent_id === x.id)
+            .sort((a, b) => a.created_at.localeCompare(b.created_at)).slice(-2).map(c => cut(c.body, 300)) })),
+      solved_problems_recent: groupProblems(db.problems.filter(x => x.project_id === p.id)).solved.slice(0, 5)
+        .map(x => ({ title: x.title, solution: cut(x.solution, 300) })),
       focus_blocks_upcoming: db.focus_blocks.filter(b => b.project_id === p.id && b.status === 'planned' && b.ends_at.slice(0, 10) >= today)
         .sort((a, b) => a.starts_at.localeCompare(b.starts_at)).slice(0, 3).map(b => ({ starts: b.starts_at, ends: b.ends_at, task: b.task })),
     }

@@ -16,6 +16,8 @@ Built with React + TypeScript (Vite) and Supabase (database + sign-in). Hosted o
   the Focus page. See "Notifications" below
 - To-do: quick tasks with an optional project and due date. Separate from the roadmap: a to-do never counts toward progress, and
   "Move to roadmap" turns one into a step. Table: `supabase/migrations/0005_todos.sql`
+- Problems: bugs and blockers across all projects, each with a severity, a status, a comment thread and a recorded solution.
+  Each project page shows its own (`src/lib/problems.ts`)
 - Calendar: a month view of everything with a date (focus blocks, roadmap deadlines, to-dos, updates). Pick a day to see it in full,
   plan a block or add a to-do there. It reads the existing tables and stores nothing of its own (`src/lib/calendar.ts`)
 - Grid view and Board view (grouped by stage)
@@ -41,7 +43,7 @@ Nothing is a manual number.
 | playlists | Named groups of projects |
 | playlist_projects | Links projects to playlists (many-to-many) |
 | ideas | One-line ideas; `promoted_project_id` is set when promoted |
-| comments | Comments on a project (later also on a problem) |
+| comments | Comments on a project or on a problem |
 | updates | Dated updates; the version history |
 | roadmap_items | Milestones and steps; drives the progress bar |
 | problems | Bugs/blockers with severity, status and solution |
@@ -150,4 +152,4 @@ variables above in `.env.local`. Tests: `npm test`.
 
 ## Coming next
 
-AI roadmap, Problems & Solutions center, Reminders.
+AI roadmap, Reminders.
