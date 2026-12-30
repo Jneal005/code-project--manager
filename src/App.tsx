@@ -17,10 +17,12 @@ import { Modal } from './components/Modal'
 import { Assistant } from './components/Assistant'
 import { Header } from './components/Header'
 import { PriorityPage } from './components/Priority'
-import type { FocusBlock, Todo } from './lib/types'
+import type { FocusBlock, Problem, Todo } from './lib/types'
 import type { FocusFields } from './components/FocusForm'
 import { FocusPage } from './components/Focus'
 import { TodoPage, type TodoFields } from './components/Todos'
+import { ProblemsPage, type ProblemFields } from './components/Problems'
+import { statusPatch } from './lib/problems'
 import { FocusBar } from './components/FocusBar'
 import { REQUIRE_LOGIN } from './lib/config'
 
@@ -185,7 +187,26 @@ function useActions(write: ReturnType<typeof useDb>['write'], reload: ReturnType
     /** Reusable tags. Projects keep their own copy of a tag's name, so removing one here changes no project. */
     saveTag: (name: string) => write(['tags'], () => sb.from('tags').insert({ name })),
     deleteTag: (name: string) => write(['tags'], () => sb.from('tags').delete().eq('name', name)),
-    addComment: (parent_id: string, body: string) => write(['comments'], () => sb.from('comments').insert({ parent_type: 'project', parent_id, body })),
+    addComment: (parent_id: string, body: string, parent_type: 'project' | 'problem' = 'project') => write(['comments'], () => sb.from('comments').insert({ parent_type, parent_id, body })),
+    /** Details become the first comment. If only that part fails, the problem is still saved and the error shows. */
+    addProblem: async (f: ProblemFields, details: string) => {
+      const { data, error } = await sb.from('problems').insert(f).select('id').single()
+      if (error) return write([], async () => ({ error }))
+      const commented = details ? await sb.from('comments').insert({ parent_type: 'problem', parent_id: data.id, body: details }) : { error: null }
+      await reload(['problems', 'comments'])
+      await write([], async () => commented)
+      return true
+    },
+    updateProblem: (id: string, patch: Partial<Problem>) => write(['problems'], () => sb.from('problems').update(patch).eq('id', id)),
+    /** Solving a problem counts as work on its project. */
+    setProblemStatus: async (p: Problem, status: Problem['status'], solution = p.solution) => {
+      const ok = await write(['problems'], () => sb.from('problems').update({ ...statusPatch(p, status, now()), solution }).eq('id', p.id))
+      if (ok && status === 'solved') await write(['projects'], () => sb.from('projects').update({ updated_at: now() }).eq('id', p.project_id))
+      return ok
+    },
+    /** Its comments go after it, so a failure never loses them (see deleteProject). */
+    deleteProblem: async (id: string) => await write(['problems'], () => sb.from('problems').delete().eq('id', id))
+      && write(['comments'], () => sb.from('comments').delete().eq('parent_type', 'problem').eq('parent_id', id)),
     addRoadmap: async (r: Omit<RoadmapItem, 'id' | 'status'> & { id?: string }) => {
       const ok = await write(['roadmap_items'], () => sb.from('roadmap_items').insert(r))
       if (ok) await write(['projects'], () => sb.from('projects').update({ updated_at: now() }).eq('id', r.project_id))
@@ -209,7 +230,7 @@ function useActions(write: ReturnType<typeof useDb>['write'], reload: ReturnType
 }
 
 /** Any other address opens Home. */
-const PAGES = ['library', 'board', 'priority', 'focus', 'todo', 'today']
+const PAGES = ['library', 'board', 'priority', 'focus', 'todo', 'problems', 'today']
 
 function Signed({ session }: { session: Session | null }) {
   const { db, loaded, missing, error, setError, write, reload } = useDb(session ? session.user.id : 'open')
@@ -247,6 +268,7 @@ function Signed({ session }: { session: Session | null }) {
         : route === 'priority' ? <PriorityPage db={db} loaded={loaded} act={act} />
         : route === 'focus' ? <FocusPage db={db} ready={focusReady} todosReady={!missing.includes('todos')} loaded={loaded} act={act} />
         : route === 'todo' ? <TodoPage db={db} ready={!missing.includes('todos')} loaded={loaded} act={act} />
+        : route === 'problems' ? <ProblemsPage db={db} loaded={loaded} act={act} />
         : calendar ? <CalendarPage db={db} day={route.split('/')[1]} loaded={loaded} focusReady={focusReady} todosReady={!missing.includes('todos')} act={act} />
         : route === 'library' || route === 'board' ? <Library db={db} loaded={loaded} view={route === 'board' ? 'board' : 'grid'} act={act} />
         : route === 'today' ? <TodayPage db={db} loaded={loaded} focusReady={focusReady} todosReady={!missing.includes('todos')} act={act} />

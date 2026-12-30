@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react'
 import type { Actions } from '../App'
 import type { Db } from '../lib/types'
 import { featureList, fmtDate, laneText, roleLabel, stageLabel, stats, toDate, today } from '../lib/util'
+import { health, HEALTH_LABEL } from '../lib/health'
+import './health.css'
 import { Pipeline } from './Pipeline'
 import { Roadmap } from './Roadmap'
+import { ProjectProblems } from './Problems'
 import { ProjectTodos } from './Todos'
 import { ProjectFocus } from './Focus'
 import { GitHubPanel } from './GitHub'
@@ -20,6 +23,7 @@ export function ProjectPage({ db, id, loaded, act, focusReady }: { db: Db; id: s
     <p className="muted">{loaded ? 'This project was not found.' : 'Loading…'}</p></div></main>
 
   const s = stats(db, p)
+  const h = health(db, p)
   const inPl = db.playlist_projects.filter(x => x.project_id === p.id).map(x => db.playlists.find(l => l.id === x.playlist_id)).filter(Boolean)
   const ups = db.updates.filter(u => u.project_id === p.id).sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at))
   const cms = db.comments.filter(c => c.parent_type === 'project' && c.parent_id === p.id).sort((a, b) => a.created_at.localeCompare(b.created_at))
@@ -48,6 +52,7 @@ export function ProjectPage({ db, id, loaded, act, focusReady }: { db: Db; id: s
           <div className="figs">
             <div className="fig"><b>{s.measured ? s.pct + '%' : '—'}</b><span>{s.total ? `${s.done} of ${s.total} milestones done` : s.measured ? 'No milestones yet' : 'Not set yet: add milestones to measure it'}</span>
               <div className="track" aria-hidden="true"><i style={{ width: s.pct + '%' }} /></div></div>
+            <div className="fig"><b className={'health-fig ' + (h.health ?? '')}>{h.health ? HEALTH_LABEL[h.health] : '—'}</b><span>{h.health ? h.why : 'No health label: ' + h.why}</span></div>
             <div className="fig"><b className={s.open ? 'warn' : ''}>{s.open}</b><span>Open problems</span></div>
             <div className="fig"><b>{fmtDate(s.last)}</b><span>Last updated</span></div>
           </div>
@@ -58,6 +63,7 @@ export function ProjectPage({ db, id, loaded, act, focusReady }: { db: Db; id: s
           {p.notes && <section><h3>Notes</h3><p>{p.notes}</p></section>}
         </div>}
         <Roadmap db={db} projectId={p.id} act={act} />
+        <ProjectProblems key={'pb-' + p.id} db={db} projectId={p.id} act={act} />
         <ProjectTodos db={db} projectId={id} act={act} />
         <ProjectFocus key={p.id} db={db} ready={loaded && focusReady} act={act} projectId={p.id} />
         {hasGitHub(db) && <GitHubPanel key={'gh-' + p.id} db={db} p={p} act={act} />}
@@ -99,7 +105,7 @@ export function ProjectPage({ db, id, loaded, act, focusReady }: { db: Db; id: s
                 <button type="button" className="ghost" aria-label="Delete comment" onClick={() => confirm('Delete this comment?') && act.deleteComment(c.id)}>✕</button></li>)}
               {!cms.length && <li className="muted c">No comments yet.</li>}
             </ul>
-            <p className="note">Problems &amp; Solutions, Reminders and the AI roadmap come in the next steps.</p>
+            <p className="note">Reminders and the AI roadmap come in the next steps.</p>
           </section>
         </div>
       </div>

@@ -16,6 +16,8 @@ Built with React + TypeScript (Vite) and Supabase (database + sign-in). Hosted o
   the Focus page. See "Notifications" below
 - To-do: quick tasks with an optional project and due date. Separate from the roadmap: a to-do never counts toward progress, and
   "Move to roadmap" turns one into a step. Table: `supabase/migrations/0005_todos.sql`
+- Problems: bugs and blockers across all projects, each with a severity, a status, a comment thread and a recorded solution.
+  Each project page shows its own (`src/lib/problems.ts`)
 - Calendar: a month view of everything with a date (focus blocks, roadmap deadlines, to-dos, updates). Pick a day to see it in full,
   plan a block or add a to-do there. It reads the existing tables and stores nothing of its own (`src/lib/calendar.ts`)
 - GitHub sync: link a project to its repo; merged pull requests, issues and the last code push then show up by themselves. See "GitHub sync" below
@@ -27,6 +29,9 @@ Built with React + TypeScript (Vite) and Supabase (database + sign-in). Hosted o
 - Ask AI: a chat button on every page. The AI (Google Gemini, free tier) reads your project data, answers questions like
   "what should I work on today?", and suggests next steps you can add to a project's roadmap with one tap
 - Roadmap: steps and milestones with status, priority, due dates and ordering; a "Next up" pick; a milestone timeline. Progress bars come from completed milestones
+- Health label (`src/lib/health.ts`): At risk = a roadmap step is overdue; Stalled = 14 days without activity; On track = recent activity and
+  open steps. Next and Later projects are only checked for overdue steps; Parked, Dropped and archived ones are not checked.
+  When the data can't back a label, none is shown and the project page says why. Nothing is stored
 
 Progress comes only from completed roadmap milestones, and open problems from the problems table.
 Nothing is a manual number.
@@ -39,7 +44,7 @@ Nothing is a manual number.
 | playlists | Named groups of projects |
 | playlist_projects | Links projects to playlists (many-to-many) |
 | ideas | One-line ideas; `promoted_project_id` is set when promoted |
-| comments | Comments on a project (later also on a problem) |
+| comments | Comments on a project or on a problem |
 | updates | Dated updates; the version history |
 | roadmap_items | Milestones and steps; drives the progress bar |
 | problems | Bugs/blockers with severity, status and solution |
@@ -172,4 +177,4 @@ variables above in `.env.local`. Tests: `npm test`.
 
 ## Coming next
 
-AI roadmap, Problems & Solutions center, Reminders.
+AI roadmap, Reminders.
