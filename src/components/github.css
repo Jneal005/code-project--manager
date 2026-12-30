@@ -1,0 +1,7 @@
+.gh{margin-top:28px;display:grid;gap:10px}
+.gh h3{font-size:22px}
+.gh a{color:var(--coi);overflow-wrap:anywhere}
+.gh summary{cursor:pointer;color:var(--coi);min-height:36px;align-content:center;width:fit-content}
+.gh details p{max-width:75ch;margin-bottom:8px}
+.gh form{max-width:560px}
+.feed a.src{color:var(--coi);font-size:14px}

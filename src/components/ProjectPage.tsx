@@ -6,6 +6,8 @@ import { Pipeline } from './Pipeline'
 import { Roadmap } from './Roadmap'
 import { ProjectTodos } from './Todos'
 import { ProjectFocus } from './Focus'
+import { GitHubPanel } from './GitHub'
+import { hasGitHub } from '../lib/github'
 
 export function ProjectPage({ db, id, loaded, act, focusReady }: { db: Db; id: string; loaded: boolean; act: Actions; focusReady: boolean }) {
   const p = db.projects.find(x => x.id === id)
@@ -21,6 +23,8 @@ export function ProjectPage({ db, id, loaded, act, focusReady }: { db: Db; id: s
   const inPl = db.playlist_projects.filter(x => x.project_id === p.id).map(x => db.playlists.find(l => l.id === x.playlist_id)).filter(Boolean)
   const ups = db.updates.filter(u => u.project_id === p.id).sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at))
   const cms = db.comments.filter(c => c.parent_type === 'project' && c.parent_id === p.id).sort((a, b) => a.created_at.localeCompare(b.created_at))
+
+  const source = (updateId: string) => db.github_items.find(g => g.update_id === updateId && g.url.startsWith('https://github.com/'))
 
   return (
     <main className="band">
@@ -56,6 +60,7 @@ export function ProjectPage({ db, id, loaded, act, focusReady }: { db: Db; id: s
         <Roadmap db={db} projectId={p.id} act={act} />
         <ProjectTodos db={db} projectId={id} act={act} />
         <ProjectFocus key={p.id} db={db} ready={loaded && focusReady} act={act} projectId={p.id} />
+        {hasGitHub(db) && <GitHubPanel key={'gh-' + p.id} db={db} p={p} act={act} />}
         <div className="cols">
           <section>
             <h3>Where I left off</h3>
@@ -78,7 +83,8 @@ export function ProjectPage({ db, id, loaded, act, focusReady }: { db: Db; id: s
               <div><button type="submit" className="pri">Add update</button></div>
             </form>
             <ul className="feed">
-              {ups.map(u => <li key={u.id}><div className="when">{fmtDate(toDate(u.date))}{u.version && ' · ' + u.version}</div><div className="t">{u.title}</div>{u.body && <div className="b">{u.body}</div>}</li>)}
+              {ups.map(u => <li key={u.id}><div className="when">{fmtDate(toDate(u.date))}{u.version && ' · ' + u.version}</div><div className="t">{u.title}</div>{u.body && <div className="b">{u.body}</div>}
+                {source(u.id) && <a className="src" href={source(u.id)!.url} target="_blank" rel="noreferrer">Pull request #{source(u.id)!.number}</a>}</li>)}
               {!ups.length && <li className="muted">No updates yet. Each dated update becomes part of the version history.</li>}
             </ul>
           </section>

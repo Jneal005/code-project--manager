@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { clearConnection, configured, fromSetupScreen, supabase } from './lib/supabase'
 import { useDb } from './lib/data'
 import { LANES, type Db, type Idea, type Lane, type Project, type RoadmapItem, type Update } from './lib/types'
 import { deleteEffects, hasLanes, laneLabel } from './lib/util'
 import { hasTags } from './lib/tags'
+import { askFrom, dueForSync, fetchRepo, prRow, syncText, type SyncCounts } from './lib/github'
 import { TodayPage } from './components/Today'
 import { CalendarPage } from './components/Calendar'
 import { Library } from './components/Library'
@@ -57,7 +58,27 @@ async function syncLanePlaylist(projectId: string, from: Lane | null, to: Lane |
 function useActions(write: ReturnType<typeof useDb>['write'], reload: ReturnType<typeof useDb>['reload'], setForm: (f: FormState) => void, setPicker: (id: string | null) => void) {
   const sb = supabase!
   const now = () => new Date().toISOString()
-  return useMemo(() => ({
+  return useMemo(() => {
+    /** Reads the repo, then saves everything new in one step (github_apply in migration 0012). */
+    const pull = async (p: Project, repo: string, since: string | null, beforeSave?: (repo: string) => PromiseLike<{ error: { message: string } | null }>) => {
+      const { data, error } = await fetchRepo(repo, since)
+      if (!data) return { ok: false, text: error }
+      if (beforeSave && !await write([], () => beforeSave(data.repo))) return { ok: false, text: 'The link was not saved. Try again.' }
+      let counts: SyncCounts | null = null
+      const ok = await write(['projects', 'updates', 'roadmap_items', 'problems', 'github_items'], async () => {
+        const res = await sb.rpc('github_apply', { p_project: p.id, p_repo: beforeSave ? data.repo : repo, p_repo_id: data.repo_id, p_pushed_at: data.pushed_at, p_prs: data.prs.map(prRow), p_issues: data.issues })
+        counts = res.data as SyncCounts | null
+        return res
+      })
+      return ok && counts ? { ok: true, text: syncText(counts) } : { ok: false, text: 'GitHub answered, but saving it failed. Try again.' }
+    }
+    return {
+    syncGitHub: (p: Project) => pull(p, p.github_repo!, askFrom(p)),
+    /** The link is saved only once GitHub has answered for that repo. */
+    linkGitHub: (p: Project, repo: string, since: string) => pull(p, repo, since, full =>
+      sb.from('projects').update({ github_repo: full, github_since: since, github_synced_at: null, github_pushed_at: null }).eq('id', p.id)),
+    unlinkGitHub: (id: string) => write(['projects'], () => sb.from('projects')
+      .update({ github_repo: null, github_since: null, github_synced_at: null, github_pushed_at: null }).eq('id', id)),
     go: (h: string) => { location.hash = h },
     open: (id: string) => { location.hash = 'p/' + id },
     create: () => setForm({}),
@@ -184,7 +205,7 @@ function useActions(write: ReturnType<typeof useDb>['write'], reload: ReturnType
     },
     refresh: (tables: Parameters<typeof write>[0]) => write(tables, async () => ({ error: null })),
     deleteComment: (id: string) => write(['comments'], () => sb.from('comments').delete().eq('id', id)),
-  }), [write, reload, setForm, setPicker, sb])
+  }}, [write, reload, setForm, setPicker, sb])
 }
 
 /** Any other address opens Home. */
@@ -207,6 +228,14 @@ function Signed({ session }: { session: Session | null }) {
     save: act.saveTag,
     remove: act.deleteTag,
   }
+  // Once per visit, check the linked repos that weren't checked lately, one at a time.
+  const synced = useRef(false)
+  useEffect(() => {
+    if (!loaded || synced.current) return
+    synced.current = true
+    const due = dueForSync(db)
+    void (async () => { for (const p of due) if (!(await act.syncGitHub(p)).ok) console.warn('GitHub sync failed for', p.name) })()
+  }, [loaded, db, act])
   const focusReady = !missing.includes('focus_blocks')
 
   return (
