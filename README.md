@@ -20,6 +20,7 @@ Built with React + TypeScript (Vite) and Supabase (database + sign-in). Hosted o
   Each project page shows its own (`src/lib/problems.ts`)
 - Calendar: a month view of everything with a date (focus blocks, roadmap deadlines, to-dos, updates). Pick a day to see it in full,
   plan a block or add a to-do there. It reads the existing tables and stores nothing of its own (`src/lib/calendar.ts`)
+- GitHub sync: link a project to its repo; merged pull requests, issues and the last code push then show up by themselves. See "GitHub sync" below
 - Grid view and Board view (grouped by stage)
 - Add, edit, archive and restore projects; click a pipeline step to change stage
 - Likes, comments, playlists
@@ -50,6 +51,7 @@ Nothing is a manual number.
 | focus_blocks | Time set aside for a project: start, end, task, and planned / done / skipped |
 | todos | Quick tasks, optionally linked to a project; `done_at` is set when checked off |
 | push.* (private) | Devices with notifications on, the signing key, and what was already sent |
+| github_items | Which pull requests and issues the GitHub sync already brought in, and the row each became |
 | reminders | "Work on X at 5pm" (feature comes later) |
 
 Every row has a `user_id`, and Row Level Security means each signed-in person sees only their own rows.
@@ -69,7 +71,7 @@ Never reset data: change the schema with a new migration file that keeps existin
 5. Run `supabase/seed.sql` to add the starting projects.
 6. Open the site's Priority, Focus or To-do page and use **Copy the setup code**, then paste it into the
    SQL Editor and run it. That single paste (built in `src/lib/setupSql.ts`) covers all three pages:
-   migrations 0003 to 0011, J's 24 projects and lane playlists, and the first focus block and to-dos.
+   migrations 0003 to 0012, J's 24 projects and lane playlists, and the first focus block and to-dos.
    It never deletes anything, and it leaves out the 24-project part once lanes are loaded.
 
 **Tags and card summaries** (`supabase/migrations/0009_tags_and_summary.sql`): each project has editable tags, usable as a
@@ -138,6 +140,29 @@ the steps there. `public/manifest.webmanifest` and the icons in `public/` make i
 
 Limits of browser notifications on computers: the browser must be running, at least in the background (otherwise the notification arrives when it next opens). A free
 Supabase project pauses after about a week without use, and notifications stop until it is resumed.
+
+## GitHub sync
+
+Link a project to its repo on the project page. The site checks linked repos when it is opened (at most every 15 minutes each) or when
+**Sync now** is pressed. `api/github.ts` reads GitHub, and `github_apply` (`supabase/migrations/0012_github_sync.sql`) saves the result in one step.
+
+| On GitHub | On the site |
+|---|---|
+| A pull request is merged | A dated update, with a link |
+| A merged pull request has a line `Step: <exact step name>`, or that name as its title | The step is ticked off |
+| An issue is open | A problem. Labels with critical, high or low set the severity |
+| An issue is closed | Its problem is marked solved |
+| Any branch is pushed | The project's "last updated" date moves |
+
+It only reads from GitHub, and brings each thing in once: a step un-ticked or a problem deleted on the site stays that way.
+
+**Key:** public repos work without one, but GitHub allows very few requests that way. Create a
+[fine-grained token](https://github.com/settings/personal-access-tokens/new?name=Project+site+sync&expires_in=366) with access to public repositories only,
+and save it in Vercel as `GITHUB_TOKEN`, then redeploy. When it expires, sync says so.
+
+**Private repos:** the site has no login, so anything synced can be read by anyone with the link. A private repo is refused unless its
+name is in the Vercel variable `GITHUB_PRIVATE_REPOS` (`owner/one, owner/two`), which visitors can't change. The token then also needs those repos
+selected, with read access to **Issues** and **Pull requests**.
 
 ## Local development
 

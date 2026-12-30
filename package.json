@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "posttest": "tsx tests/focus.test.ts && tsx tests/todos.test.ts && tsx tests/push.test.ts && tsx tests/day.test.ts && tsx tests/greeting.test.ts && tsx tests/tags.test.ts && tsx tests/delete.test.ts && tsx tests/checkin.test.ts && tsx tests/calendar.test.ts && tsx tests/health.test.ts && tsx tests/problems.test.ts",
+    "posttest": "tsx tests/focus.test.ts && tsx tests/todos.test.ts && tsx tests/push.test.ts && tsx tests/day.test.ts && tsx tests/greeting.test.ts && tsx tests/tags.test.ts && tsx tests/delete.test.ts && tsx tests/checkin.test.ts && tsx tests/calendar.test.ts && tsx tests/health.test.ts && tsx tests/problems.test.ts && tsx tests/github.test.ts",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",

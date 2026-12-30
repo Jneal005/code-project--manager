@@ -127,6 +127,7 @@ function ProblemRow({ p, db, act, hideProject }: { p: Problem; db: Db; act: Acti
   const [busy, setBusy] = useState(false)
   const project = db.projects.find(x => x.id === p.project_id)
   const cms = db.comments.filter(c => c.parent_type === 'problem' && c.parent_id === p.id).sort((a, b) => a.created_at.localeCompare(b.created_at))
+  const issue = db.github_items.find(g => g.problem_id === p.id && g.url.startsWith('https://github.com/'))
   const run = async (fn: () => Promise<boolean>) => { setBusy(true); const ok = await fn(); setBusy(false); return ok }
   const write = (mode: 'solve' | 'edit') => { setSolution(p.solution); setWriting(mode) }
 
@@ -142,6 +143,7 @@ function ProblemRow({ p, db, act, hideProject }: { p: Problem; db: Db; act: Acti
             <span className={'tag sev ' + p.severity}>{severityLabel(p.severity)}</span>
             {project && !hideProject && <a href={'#p/' + project.id}>{project.name}</a>}
             <span>{p.status === 'solved' && p.solved_at ? 'Solved ' + fmtDate(toDate(p.solved_at)) : 'Added ' + fmtDate(toDate(p.created_at))}</span>
+            {issue && <a href={issue.url} target="_blank" rel="noreferrer">GitHub issue #{issue.number}</a>}
           </div>
         </div>
         <select aria-label={`Status of "${p.title}"`} value={writing === 'solve' ? 'solved' : p.status} disabled={busy} onChange={e => {

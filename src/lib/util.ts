@@ -52,6 +52,8 @@ export function stats(db: Db, p: Project) {
   const open = db.problems.filter(r => r.project_id === p.id && r.status !== 'solved').length
   let last = toDate(p.updated_at)
   for (const u of db.updates) if (u.project_id === p.id) { const d = toDate(u.date); if (d && (!last || d > last)) last = d }
+  const pushed = toDate(p.github_pushed_at)
+  if (pushed && (!last || pushed > last)) last = pushed
   const comments = db.comments.filter(c => c.parent_type === 'project' && c.parent_id === p.id).length
   // No milestones: an idea is honestly at 0%. Anything past Idea has unmeasured work, so no number is shown.
   const measured = ms.length > 0 || p.stage === 'idea'

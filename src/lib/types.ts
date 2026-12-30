@@ -34,6 +34,8 @@ export interface Project {
   key_features?: string; status_note?: string; notes?: string
   // Added in migration 0009. `summary` is the short text for cards; `description` stays complete.
   tags?: string[]; summary?: string
+  // Added in migration 0012.
+  github_repo?: string | null; github_since?: string | null; github_pushed_at?: string | null; github_synced_at?: string | null
 }
 export interface Playlist { id: string; name: string; description: string; created_at: string }
 export interface PlaylistProject { playlist_id: string; project_id: string; position: number }
@@ -56,13 +58,16 @@ export interface Todo { id: string; project_id: string | null; title: string; du
 /** A reusable tag, offered on every project. A project stores its own tags by name, in Project.tags. */
 export interface Tag { id: string; name: string; created_at: string }
 
+/** A pull request or issue the GitHub sync brought in, and the row it became. */
+export interface GitHubItem { project_id: string; repo_id: number; kind: 'pr' | 'issue'; number: number; url: string; state: 'open' | 'closed'; update_id: string | null; problem_id: string | null }
+
 export interface Db {
   projects: Project[]; playlists: Playlist[]; playlist_projects: PlaylistProject[]; ideas: Idea[]
   comments: Comment[]; updates: Update[]; roadmap_items: RoadmapItem[]; problems: Problem[]; reminders: Reminder[]
-  focus_blocks: FocusBlock[]; todos: Todo[]; tags: Tag[]
+  focus_blocks: FocusBlock[]; todos: Todo[]; tags: Tag[]; github_items: GitHubItem[]
 }
 export type Table = keyof Db
-export const TABLES: Table[] = ['projects', 'playlists', 'playlist_projects', 'ideas', 'comments', 'updates', 'roadmap_items', 'problems', 'reminders', 'focus_blocks', 'todos', 'tags']
+export const TABLES: Table[] = ['projects', 'playlists', 'playlist_projects', 'ideas', 'comments', 'updates', 'roadmap_items', 'problems', 'reminders', 'focus_blocks', 'todos', 'tags', 'github_items']
 /** Tables from newer migrations. Until J runs them, the app works without these. */
-export const OPTIONAL_TABLES: Table[] = ['focus_blocks', 'todos', 'tags']
-export const emptyDb = (): Db => ({ projects: [], playlists: [], playlist_projects: [], ideas: [], comments: [], updates: [], roadmap_items: [], problems: [], reminders: [], focus_blocks: [], todos: [], tags: [] })
+export const OPTIONAL_TABLES: Table[] = ['focus_blocks', 'todos', 'tags', 'github_items']
+export const emptyDb = (): Db => ({ projects: [], playlists: [], playlist_projects: [], ideas: [], comments: [], updates: [], roadmap_items: [], problems: [], reminders: [], focus_blocks: [], todos: [], tags: [], github_items: [] })
