@@ -16,6 +16,8 @@ Built with React + TypeScript (Vite) and Supabase (database + sign-in). Hosted o
   the Focus page. See "Notifications" below
 - To-do: quick tasks with an optional project and due date. Separate from the roadmap: a to-do never counts toward progress, and
   "Move to roadmap" turns one into a step. Table: `supabase/migrations/0005_todos.sql`
+- Calendar: a month view of everything with a date (focus blocks, roadmap deadlines, to-dos, updates). Pick a day to see it in full,
+  plan a block or add a to-do there. It reads the existing tables and stores nothing of its own (`src/lib/calendar.ts`)
 - Grid view and Board view (grouped by stage)
 - Add, edit, archive and restore projects; click a pipeline step to change stage
 - Likes, comments, playlists

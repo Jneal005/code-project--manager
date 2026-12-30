@@ -6,6 +6,7 @@ import { LANES, type Db, type Idea, type Lane, type Project, type RoadmapItem, t
 import { deleteEffects, hasLanes, laneLabel } from './lib/util'
 import { hasTags } from './lib/tags'
 import { TodayPage } from './components/Today'
+import { CalendarPage } from './components/Calendar'
 import { Library } from './components/Library'
 import { ProjectPage } from './components/ProjectPage'
 import { ProjectForm, type FormState, type ProjectFields } from './components/ProjectForm'
@@ -199,7 +200,8 @@ function Signed({ session }: { session: Session | null }) {
   const closeForm = useCallback(() => setForm(null), [])
   const projectId = route.startsWith('p/') ? route.slice(2) : null
   const checkin = route.startsWith('checkin/') ? route : null
-  const home = !projectId && !PAGES.includes(route)
+  const calendar = route === 'calendar' || route.startsWith('calendar/')
+  const home = !projectId && !calendar && !PAGES.includes(route)
   const tagList = {
     names: db.tags.map(t => t.name).sort((a, b) => a.localeCompare(b)),
     save: act.saveTag,
@@ -209,13 +211,14 @@ function Signed({ session }: { session: Session | null }) {
 
   return (
     <>
-      <Header route={checkin ? '' : route} projects={db.projects} email={session?.user.email} onNew={act.create} onPassword={session ? () => setPwOpen(true) : undefined} />
+      <Header route={checkin ? '' : calendar ? 'calendar' : route} projects={db.projects} email={session?.user.email} onNew={act.create} onPassword={session ? () => setPwOpen(true) : undefined} />
       <FocusBar db={db} act={act} />
       {error && <p className="band err" role="alert">{error} <button type="button" className="ghost" onClick={() => setError('')}>Dismiss</button></p>}
       {projectId ? <ProjectPage db={db} id={projectId} loaded={loaded} act={act} focusReady={focusReady} />
         : route === 'priority' ? <PriorityPage db={db} loaded={loaded} act={act} />
         : route === 'focus' ? <FocusPage db={db} ready={focusReady} todosReady={!missing.includes('todos')} loaded={loaded} act={act} />
         : route === 'todo' ? <TodoPage db={db} ready={!missing.includes('todos')} loaded={loaded} act={act} />
+        : calendar ? <CalendarPage db={db} day={route.split('/')[1]} loaded={loaded} focusReady={focusReady} todosReady={!missing.includes('todos')} act={act} />
         : route === 'library' || route === 'board' ? <Library db={db} loaded={loaded} view={route === 'board' ? 'board' : 'grid'} act={act} />
         : route === 'today' ? <TodayPage db={db} loaded={loaded} focusReady={focusReady} todosReady={!missing.includes('todos')} act={act} />
         : null}
