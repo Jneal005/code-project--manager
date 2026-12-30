@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import type { Actions } from '../App'
 import type { Db } from '../lib/types'
 import { featureList, fmtDate, laneText, roleLabel, stageLabel, stats, toDate, today } from '../lib/util'
+import { health, HEALTH_LABEL } from '../lib/health'
+import './health.css'
 import { Pipeline } from './Pipeline'
 import { Roadmap } from './Roadmap'
 import { ProjectTodos } from './Todos'
@@ -18,6 +20,7 @@ export function ProjectPage({ db, id, loaded, act, focusReady }: { db: Db; id: s
     <p className="muted">{loaded ? 'This project was not found.' : 'Loading…'}</p></div></main>
 
   const s = stats(db, p)
+  const h = health(db, p)
   const inPl = db.playlist_projects.filter(x => x.project_id === p.id).map(x => db.playlists.find(l => l.id === x.playlist_id)).filter(Boolean)
   const ups = db.updates.filter(u => u.project_id === p.id).sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at))
   const cms = db.comments.filter(c => c.parent_type === 'project' && c.parent_id === p.id).sort((a, b) => a.created_at.localeCompare(b.created_at))
@@ -44,6 +47,7 @@ export function ProjectPage({ db, id, loaded, act, focusReady }: { db: Db; id: s
           <div className="figs">
             <div className="fig"><b>{s.measured ? s.pct + '%' : '—'}</b><span>{s.total ? `${s.done} of ${s.total} milestones done` : s.measured ? 'No milestones yet' : 'Not set yet: add milestones to measure it'}</span>
               <div className="track" aria-hidden="true"><i style={{ width: s.pct + '%' }} /></div></div>
+            <div className="fig"><b className={'health-fig ' + (h.health ?? '')}>{h.health ? HEALTH_LABEL[h.health] : '—'}</b><span>{h.health ? h.why : 'No health label: ' + h.why}</span></div>
             <div className="fig"><b className={s.open ? 'warn' : ''}>{s.open}</b><span>Open problems</span></div>
             <div className="fig"><b>{fmtDate(s.last)}</b><span>Last updated</span></div>
           </div>

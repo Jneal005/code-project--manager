@@ -26,6 +26,9 @@ Built with React + TypeScript (Vite) and Supabase (database + sign-in). Hosted o
 - Ask AI: a chat button on every page. The AI (Google Gemini, free tier) reads your project data, answers questions like
   "what should I work on today?", and suggests next steps you can add to a project's roadmap with one tap
 - Roadmap: steps and milestones with status, priority, due dates and ordering; a "Next up" pick; a milestone timeline. Progress bars come from completed milestones
+- Health label (`src/lib/health.ts`): At risk = a roadmap step is overdue; Stalled = 14 days without activity; On track = recent activity and
+  open steps. Next and Later projects are only checked for overdue steps; Parked, Dropped and archived ones are not checked.
+  When the data can't back a label, none is shown and the project page says why. Nothing is stored
 
 Progress comes only from completed roadmap milestones, and open problems from the problems table.
 Nothing is a manual number.

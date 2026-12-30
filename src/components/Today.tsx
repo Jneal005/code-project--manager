@@ -7,6 +7,7 @@ import { nextStep } from '../lib/roadmap'
 import { hasLanes, plural, roleLabel, stageLabel, stats, today } from '../lib/util'
 import { useNow } from '../lib/useNow'
 import { Block, useEditor } from './Focus'
+import { HealthTag } from './HealthTag'
 import { TodoRow } from './Todos'
 import './today.css'
 
@@ -93,7 +94,7 @@ function NowCard({ p, db, onStart }: { p: Project; db: Db; onStart?: () => void 
   const nx = nextStep(db.roadmap_items.filter(r => r.project_id === p.id))
   return (
     <li className={'hm-card' + (p.focus_role === 'main' ? ' main' : '')}>
-      <p className="hm-role">{p.focus_role ? `${roleLabel(p.focus_role)} project, ` : ''}{stageLabel(p.stage)}</p>
+      <p className="hm-role">{p.focus_role ? `${roleLabel(p.focus_role)} project, ` : ''}{stageLabel(p.stage)} <HealthTag db={db} p={p} /></p>
       <h4><a href={'#p/' + p.id}>{p.name}</a></h4>
       <p className="hm-next">{nx ? <><b>Next:</b> {nx.item.title}</> : <a href={'#p/' + p.id}>Add a next step</a>}</p>
       {p.where_left_off && <p className="hm-next"><b>Left off:</b> {p.where_left_off}</p>}
