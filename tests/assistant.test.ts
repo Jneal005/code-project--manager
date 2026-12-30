@@ -39,7 +39,11 @@ eq((await ask(bad, [{ role: 'user', content: 'x' }], '')).suggestions, [], 'garb
 
 // Whole handler, with no key configured: a clear setup message, never a crash.
 delete process.env.GEMINI_API_KEY
+// The site isn't locked here (see tests/owner.test.ts for a locked one).
+const realFetch = globalThis.fetch
+globalThis.fetch = (async () => new Response('"open"')) as typeof fetch
 const res = await POST(new Request('http://x/api/assistant', { method: 'POST', body: JSON.stringify({ messages: msg }) }))
+globalThis.fetch = realFetch
 eq(res.status, 503, 'handler reports missing setup')
 eq(((await res.json()) as { error: string }).error.includes('GEMINI_API_KEY'), true, 'setup message names the variable')
 

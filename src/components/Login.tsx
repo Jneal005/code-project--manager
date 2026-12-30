@@ -1,66 +1,64 @@
 import { useState } from 'react'
+import type { Session } from '@supabase/supabase-js'
 import { keyProblem, saveConnection, supabase, urlProblem } from '../lib/supabase'
+import { signInWithGoogle } from '../lib/access'
+import { lockSql } from '../lib/setupSql'
+import { sqlEditorUrl } from './SetupPanel'
 
-const EMAIL_KEY = 'cpm.owner-email'
-const remembered = () => { try { return localStorage.getItem(EMAIL_KEY) || '' } catch { return '' } }
-
-/** Single-owner sign-in: one password, entered once per device (the session is remembered). */
-export function Login() {
-  const [email, setEmail] = useState(remembered)
-  const [password, setPassword] = useState('')
-  const [askEmail, setAskEmail] = useState(!remembered())
+export function GoogleButton() {
   const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
+  return (
+    <>
+      <div><button type="button" className="pri" disabled={busy} onClick={async () => { setErr(''); setBusy(true); setErr(await signInWithGoogle()); setBusy(false) }}>
+        {busy ? 'Opening Google…' : 'Sign in with Google'}</button></div>
+      {err && <p className="warn" role="alert">{err}</p>}
+    </>
+  )
+}
+
+/** other: signed in, but this account is not the owner. */
+export function Login({ session }: { session: Session | null }) {
   return (
     <main className="band center">
       <div className="panel">
-        <h2>Welcome back</h2>
-        <form className="stackf" onSubmit={async e => {
-          e.preventDefault(); setErr(''); setMsg(''); setBusy(true)
-          const { error } = await supabase!.auth.signInWithPassword({ email: email.trim(), password })
-          setBusy(false)
-          if (error) { setErr(error.message === 'Invalid login credentials' ? 'That password did not work.' : error.message); return }
-          try { localStorage.setItem(EMAIL_KEY, email.trim()) } catch { /* ignore */ }
-        }}>
-          {askEmail
-            ? <div><label htmlFor="email">Your email</label><input id="email" type="email" required autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} /></div>
-            : <p className="muted">Signing in as {email}. <button type="button" className="ghost inline" onClick={() => setAskEmail(true)}>Change</button></p>}
-          <div><label htmlFor="password">Password</label><input id="password" type="password" required autoComplete="current-password" autoFocus={!askEmail} value={password} onChange={e => setPassword(e.target.value)} /></div>
-          <div><button type="submit" className="pri" disabled={busy}>Sign in</button></div>
+        {session ? <>
+          <h2>This site is private</h2>
+          <p>You are signed in as {session.user.email}, which is not the owner's account.</p>
+          <div><button type="button" className="pri" onClick={() => supabase!.auth.signOut({ scope: 'local' })}>Use another account</button></div>
+        </> : <>
+          <h2>Welcome back</h2>
+          <GoogleButton />
           <p className="muted small">You stay signed in on this device.</p>
-          {err && <p className="warn" role="alert">{err}</p>}
-          {msg && <p role="status">{msg}</p>}
-          <button type="button" className="ghost inline" onClick={async () => {
-            setErr(''); setMsg('')
-            if (!email.trim()) { setAskEmail(true); setErr('Type your email first.'); return }
-            const { error } = await supabase!.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname } })
-            if (error) setErr(error.message); else setMsg('Sign-in link sent. Once you are in, use "Set password" in the header.')
-          }}>Forgot password? Email me a sign-in link</button>
-        </form>
+        </>}
       </div>
     </main>
   )
 }
 
-/** Lets the signed-in owner set or change their password. */
-export function SetPassword({ onDone }: { onDone: () => void }) {
-  const [pw, setPw] = useState('')
-  const [pw2, setPw2] = useState('')
-  const [err, setErr] = useState('')
+/** Turns the lock on. The code it hands out names the account that is signed in here, so the lock can't go on before sign-in works. */
+export function LockPage({ session, recheck }: { session: Session | null; recheck: () => Promise<unknown> }) {
+  const [msg, setMsg] = useState('')
+  const sql = session ? lockSql(session.user.id) : ''
   return (
-    <form className="stackf" onSubmit={async e => {
-      e.preventDefault(); setErr('')
-      if (pw.length < 8) { setErr('Use at least 8 characters.'); return }
-      if (pw !== pw2) { setErr('The two passwords do not match.'); return }
-      const { error } = await supabase!.auth.updateUser({ password: pw })
-      if (error) setErr(error.message); else onDone()
-    }}>
-      <div><label htmlFor="pw1">New password</label><input id="pw1" type="password" autoComplete="new-password" value={pw} onChange={e => setPw(e.target.value)} /></div>
-      <div><label htmlFor="pw2">Type it again</label><input id="pw2" type="password" autoComplete="new-password" value={pw2} onChange={e => setPw2(e.target.value)} /></div>
-      <div className="dacts"><button type="button" onClick={onDone}>Cancel</button><button type="submit" className="pri">Save password</button></div>
-      {err && <p className="warn" role="alert">{err}</p>}
-    </form>
+    <main className="band center">
+      <div className="panel">
+        <h2>Lock this site</h2>
+        <p>Right now anyone with the link can see and edit everything. After this, only your Google account can.</p>
+        {!session ? <GoogleButton /> : <>
+          <p>Google sign-in works. You are {session.user.email}. <button type="button" className="ghost inline" onClick={() => supabase!.auth.signOut({ scope: 'local' })}>Not the right account?</button></p>
+          <ol>
+            <li><button type="button" className="pri" onClick={() => navigator.clipboard.writeText(sql).then(() => setMsg('Copied. Now open the SQL editor.'), () => setMsg('Copying was blocked. Open "Show the code" and copy it by hand.'))}>Copy the lock code</button></li>
+            <li><a href={sqlEditorUrl()} target="_blank" rel="noreferrer">Open the Supabase SQL editor</a>, paste, and click Run.</li>
+            <li><button type="button" onClick={async () => { setMsg('Checking…'); await recheck(); setMsg('Not locked yet. If you just ran it, wait a few seconds and check again.') }}>Check the lock</button></li>
+          </ol>
+          {msg && <p role="status">{msg}</p>}
+          <p className="muted small">Your projects are not changed. To undo it, run <code>select site_lock.unlock();</code> in the same place.</p>
+          <details><summary>Show the code</summary><pre>{sql}</pre></details>
+        </>}
+        <p><a href="#">Back to the site</a></p>
+      </div>
+    </main>
   )
 }
 
