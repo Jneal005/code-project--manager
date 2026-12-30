@@ -46,7 +46,7 @@ export function GitHubPanel({ db, p, act }: { db: Db; p: Project; act: Actions }
           <input id="gh-repo" placeholder="github.com/owner/name" autoComplete="off" autoCapitalize="none" spellCheck={false} value={text} onChange={e => setText(e.target.value)} />
           <button type="submit" disabled={busy || !text.trim()}>{busy ? 'Connecting…' : 'Connect'}</button>
         </div>
-        <p className="note">Merged work, issues and the last code push then show up here by themselves. Public repos only, unless a private one is allowed in Vercel.</p>
+        <p className="note">Merged work, issues and the last code push then show up here by themselves. Private repos work only once the site is locked to you.</p>
       </form>}
       {msg && <p role="status" className={msg.ok ? 'muted' : 'warn'}>{msg.text}</p>}
     </section>

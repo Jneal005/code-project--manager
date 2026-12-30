@@ -5,10 +5,10 @@
 // the browser or this public repo. Without it, public repos still work, but
 // GitHub allows very few requests.
 //
-// The site has no login, so whatever this returns is public. A private repo is
-// therefore only read when its name is in GITHUB_PRIVATE_REPOS, a Vercel
-// setting ("owner/one, owner/two") that visitors can't change. For any other
-// private repo the answer is the same as for one that doesn't exist.
+// Private repos are read only for the signed-in owner of a locked site
+// (api/_owner.ts). While the site is open, a private repo gets the same answer
+// as one that doesn't exist, because anyone could read what it syncs.
+import { siteAccess, type Access } from './_owner.js'
 
 const API = 'https://api.github.com'
 const TIMEOUT_MS = 8000
@@ -46,9 +46,9 @@ export function severityOf(labels: unknown): GitHubIssue['severity'] {
 
 type Raw = Record<string, any>
 
-const NOT_FOUND = 'GitHub has no public repo with that name. Check the spelling. If it is private, it has to be allowed in Vercel first (GITHUB_PRIVATE_REPOS).'
+const NOT_FOUND = 'No repo with that name can be read. Check the spelling. A private repo works only once the site is locked to you, with a GitHub key that can read it.'
 
-export async function readRepo(repo: string, since: string | null, env: { token?: string; privateRepos?: string }, get: typeof fetch = fetch): Promise<RepoActivity> {
+export async function readRepo(repo: string, since: string | null, env: { token?: string; allowPrivate?: boolean }, get: typeof fetch = fetch): Promise<RepoActivity> {
   const call = async (path: string): Promise<any> => {
     let res: Response
     try {
@@ -67,8 +67,7 @@ export async function readRepo(repo: string, since: string | null, env: { token?
   }
 
   const info = await call(`/repos/${repo}`)
-  const allowed = (env.privateRepos ?? '').split(/[\s,]+/).map(s => s.toLowerCase()).filter(Boolean)
-  if (info.private !== false && !allowed.includes(String(info.full_name).toLowerCase())) throw new HttpError(404, NOT_FOUND)
+  if (info.private !== false && !env.allowPrivate) throw new HttpError(404, NOT_FOUND)
   const base = `/repos/${validRepo(info.full_name)}`
 
   // Newest activity first, stopping once everything left is older than `since`.
@@ -110,13 +109,16 @@ const json = (status: number, data: unknown) =>
 
 export async function POST(request: Request): Promise<Response> {
   try {
+    let access: Access
+    try { access = await siteAccess(request) } catch { throw new HttpError(503, 'Could not check who is signed in. Try again in a minute.') }
+    if (access !== 'owner' && access !== 'open') throw new HttpError(401, 'Sign in as the owner to sync.')
     let b: { repo?: unknown; since?: unknown } | null
     try { b = await request.json() } catch { throw new HttpError(400, 'The request was not valid JSON.') }
     const repo = validRepo(b?.repo)
     if (!repo) throw new HttpError(400, 'Write the repo as owner/name, like Jneal005/my-app.')
     const since = typeof b?.since === 'string' && !isNaN(Date.parse(b.since)) ? b.since : null
     if (rateLimited()) throw new HttpError(429, 'Too many syncs for now. Try again in a few minutes.')
-    return json(200, await readRepo(repo, since, { token: process.env.GITHUB_TOKEN?.trim() || undefined, privateRepos: process.env.GITHUB_PRIVATE_REPOS }))
+    return json(200, await readRepo(repo, since, { token: process.env.GITHUB_TOKEN?.trim() || undefined, allowPrivate: access === 'owner' }))
   } catch (e) {
     if (e instanceof HttpError) return json(e.status, { error: e.message })
     console.error('GitHub sync failed', (e as Error).message)

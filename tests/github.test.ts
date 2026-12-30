@@ -31,11 +31,20 @@ eq([out.repo_id, out.pushed_at, out.prs.map(p => [p.number, p.steps]), out.issue
 eq(asked.every(a => a.url.startsWith('https://api.github.com/repos/Me/app') && a.auth === 'Bearer k'), true, 'the key goes only to GitHub')
 
 asked.length = 0
-const hidden = await why(readRepo('Me/app', null, { token: 'k', privateRepos: 'Me/other' }, hub({ private: true })))
-eq([hidden === await why(readRepo('Me/nope', null, {}, fails(404))), asked.length], [true, 1], 'a private repo that is not allowed looks like a missing one, and its work is never read')
-eq((await readRepo('Me/app', null, { token: 'k', privateRepos: 'Me/other, me/APP' }, hub({ private: true }))).prs.length, 2, 'an allowed private repo is read')
+const hidden = await why(readRepo('Me/app', null, { token: 'k' }, hub({ private: true })))
+eq([hidden === await why(readRepo('Me/nope', null, {}, fails(404))), asked.length], [true, 1], 'a private repo looks like a missing one, and its work is never read')
+eq((await readRepo('Me/app', null, { token: 'k', allowPrivate: true }, hub({ private: true }))).prs.length, 2, 'the owner can read a private repo')
 eq([(await why(readRepo('a/b', null, { token: 'old' }, fails(401)))).includes('expired'), (await why(readRepo('a/b', null, {}, fails(403, { 'x-ratelimit-remaining': '0' })))).includes('GITHUB_TOKEN')], [true, true], 'says when the key expired or is needed')
-eq((await POST(new Request('http://x', { method: 'POST', body: '{"repo":"a/../.."}' }))).status, 400, 'refuses a bad repo')
+// The whole request, with a pretend sign-in check in front of the pretend GitHub.
+const real = globalThis.fetch
+const as = async (access: string | null, repo = 'Me/app') => {
+  const gh = hub({ private: true })
+  globalThis.fetch = ((url: string, init: RequestInit) => url.includes('/rpc/site_access')
+    ? Promise.resolve(access ? new Response(JSON.stringify(access)) : new Response('{}', { status: 500 })) : gh(url, init)) as typeof fetch
+  try { return (await POST(new Request('http://x', { method: 'POST', body: JSON.stringify({ repo }) }))).status } finally { globalThis.fetch = real }
+}
+eq([await as('owner'), await as('open'), await as('signed_out'), await as('other'), await as(null)], [200, 404, 401, 401, 503], 'only the signed-in owner of a locked site gets a private repo')
+eq(await as('owner', 'a/../..'), 400, 'refuses a bad repo')
 
 const now = Date.parse('2026-12-30T12:00:00Z')
 const p = (o: Partial<Project>) => ({ id: 'a', name: 'A', stage: 'building', archived: false, updated_at: '2026-12-01T00:00:00Z', ...o }) as Project

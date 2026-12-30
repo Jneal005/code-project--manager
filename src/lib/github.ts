@@ -40,7 +40,8 @@ export const dueForSync = (db: Db, now = Date.now()) => db.projects
 
 export async function fetchRepo(repo: string, since: string | null): Promise<{ data: RepoActivity; error: null } | { data: null; error: string }> {
   try {
-    const res = await fetch('/api/github', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ repo, since }), signal: AbortSignal.timeout(30_000) })
+    const { authHeaders } = await import('./supabase') // here, so the tests can load this file without a browser
+    const res = await fetch('/api/github', { method: 'POST', headers: { 'content-type': 'application/json', ...await authHeaders() }, body: JSON.stringify({ repo, since }), signal: AbortSignal.timeout(30_000) })
     const data = await res.json().catch(() => null)
     if (res.ok && data) return { data, error: null }
     return { data: null, error: data?.error ?? 'The sync did not answer. Try again in a minute.' }
