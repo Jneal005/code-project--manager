@@ -47,6 +47,7 @@ export function Library({ db, loaded, view, act }: { db: Db; loaded: boolean; vi
             <button type="button" aria-pressed={view === 'board'} onClick={() => act.go('board')}>Board</button>
           </div>
           <select aria-label="Playlist" value={playlist?.id ?? 'all'} onChange={async e => {
+            if (e.target.value === 'manage') return act.playlists()
             if (e.target.value !== 'new') return setPl(e.target.value)
             const n = prompt('Name for the new playlist')?.trim()
             if (n) { const id = await act.newPlaylist(n); if (id) setPl(id) }
@@ -54,15 +55,14 @@ export function Library({ db, loaded, view, act }: { db: Db; loaded: boolean; vi
             <option value="all">All playlists</option>
             {pls.map(l => <option key={l.id} value={l.id}>{l.name} ({db.playlist_projects.filter(x => x.playlist_id === l.id).length})</option>)}
             <option value="new">+ New playlist…</option>
+            {pls.length > 0 && <option value="manage">Manage or delete playlists…</option>}
           </select>
           {tags.length > 0 && <select aria-label="Tag" value={tag ?? ''} onChange={e => setTag(e.target.value)}>
             <option value="">All tags</option>
             {tags.map(t => <option key={t} value={t}>{t}</option>)}
           </select>}
           {(arch || db.projects.some(p => p.archived)) && <label className="chk"><input type="checkbox" checked={arch} onChange={e => setArch(e.target.checked)} /> Show archived</label>}
-          {playlist && <button type="button" className="ghost" onClick={async () => {
-            if (confirm(`Delete the playlist "${playlist.name}"? The projects in it stay in your library.`) && await act.deletePlaylist(playlist.id)) setPl('all')
-          }}>Delete this playlist</button>}
+          {playlist && <button type="button" className="ghost" onClick={() => act.askDeletePlaylist(playlist.id)}>Delete this playlist</button>}
           <form className="addrow idea-add" onSubmit={async e => { e.preventDefault(); const t = idea.trim(); if (t && await act.addIdea(t)) setIdea('') }}>
             <input id="idea" maxLength={200} placeholder="Capture a one-line idea" aria-label="New idea" autoComplete="off" value={idea} onChange={e => setIdea(e.target.value)} />
             <button type="submit">Add idea</button>

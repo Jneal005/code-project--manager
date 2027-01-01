@@ -11,7 +11,7 @@ import { CalendarPage } from './components/Calendar'
 import { Library } from './components/Library'
 import { ProjectPage } from './components/ProjectPage'
 import { ProjectForm, type FormState, type ProjectFields } from './components/ProjectForm'
-import { PlaylistPicker } from './components/PlaylistPicker'
+import { PlaylistPicker, type PickerState } from './components/PlaylistPicker'
 import { LockPage, Login, Setup } from './components/Login'
 import { Assistant } from './components/Assistant'
 import { Header } from './components/Header'
@@ -58,7 +58,7 @@ async function syncLanePlaylist(projectId: string, from: Lane | null, to: Lane |
   if (pl) await sb.from('playlist_projects').upsert({ playlist_id: pl, project_id: projectId, position })
 }
 
-function useActions(write: ReturnType<typeof useDb>['write'], reload: ReturnType<typeof useDb>['reload'], setForm: (f: FormState) => void, setPicker: (id: string | null) => void) {
+function useActions(write: ReturnType<typeof useDb>['write'], reload: ReturnType<typeof useDb>['reload'], setForm: (f: FormState) => void, setPicker: (p: PickerState) => void) {
   const sb = supabase!
   const now = () => new Date().toISOString()
   return useMemo(() => {
@@ -87,7 +87,9 @@ function useActions(write: ReturnType<typeof useDb>['write'], reload: ReturnType
     create: () => setForm({}),
     edit: (project: Project) => setForm({ project }),
     promote: (i: Idea) => setForm({ ideaId: i.id, ideaText: i.text }),
-    playlists: (id: string) => setPicker(id),
+    /** The Playlists window: for one project, or (no id) to manage the playlists themselves. */
+    playlists: (projectId?: string) => setPicker({ projectId }),
+    askDeletePlaylist: (deleteId: string) => setPicker({ deleteId }),
     /** touch=false leaves "last updated" alone (a like is not work on the project). */
     update: (id: string, patch: Partial<Project>, touch = true) =>
       write(['projects'], () => sb.from('projects').update(touch ? { ...patch, updated_at: now() } : patch).eq('id', id)),
@@ -252,7 +254,7 @@ const PAGES = ['library', 'board', 'priority', 'focus', 'todo', 'problems', 'tod
 function Signed({ session, locked }: { session: Session | null; locked: boolean }) {
   const { db, loaded, missing, error, setError, write, reload } = useDb(session ? session.user.id : 'open')
   const [form, setForm] = useState<FormState>(null)
-  const [picker, setPicker] = useState<string | null>(null)
+  const [picker, setPicker] = useState<PickerState>(null)
   const act = useActions(write, reload, setForm, setPicker)
   const route = useRoute()
   const closeForm = useCallback(() => setForm(null), [])
@@ -296,7 +298,7 @@ function Signed({ session, locked }: { session: Session | null; locked: boolean 
         if (ok) await act.refresh(['playlists', 'playlist_projects'])
         return ok
       }} />
-      <PlaylistPicker db={db} projectId={picker} act={act} onClose={() => setPicker(null)} />
+      <PlaylistPicker db={db} state={picker} act={act} onClose={() => setPicker(null)} />
       {/* One chat for the whole site: the page itself on Home, a floating panel elsewhere. */}
       {(loaded || home) && <Assistant db={db} loaded={loaded} home={home} projectId={projectId} checkin={checkin} act={act} />}
     </>

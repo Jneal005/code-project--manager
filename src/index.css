@@ -140,6 +140,9 @@ dialog h2{font-size:24px}
 .delfail{color:var(--warn);font-weight:600}
 .del{background:#b42318;border-color:#b42318;color:#fff;font-weight:600}
 .pls{list-style:none;margin:0;padding:0;display:grid;gap:2px;max-height:50vh;overflow:auto}
+.plrow{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
+.plrow>:first-child{min-width:0;overflow-wrap:anywhere}
+.plrow .delask{margin-right:0;flex:none}
 
 .center{display:grid;place-items:center;min-height:50vh}
 .panel{width:min(460px,100%);display:grid;gap:14px;background:var(--zone);border-radius:14px;padding:24px}
