@@ -1,4 +1,4 @@
-import { barBlock, hasAlerts, blockState, clock, dateKey, dayLabel, focusedMs, nextSlot, overlaps, span, timeKey, toRange, weekStart } from '../src/lib/focus'
+import { alarmBlock, customMinutes, barBlock, hasAlerts, blockState, clock, dateKey, dayLabel, focusedMs, nextSlot, overlaps, span, timeKey, toRange, weekStart } from '../src/lib/focus'
 import type { FocusBlock } from '../src/lib/types'
 
 const at = (h: number, m = 0, d = 22) => new Date(2026, 11, d, h, m)
@@ -43,3 +43,14 @@ eq(dayLabel('2026-12-22', at(8)).startsWith('Today'), true, 'today label')
 eq(weekStart(at(12)), +at(0, 0, 21), 'week starts Monday'); eq(weekStart(at(12, 0, 27)), +at(0, 0, 21), 'Sunday belongs to that week')
 eq(focusedMs([{ ...b, status: 'done' }, b, mk('c', at(1), at(2), 'skipped')]), 3_600_000, 'only done blocks count')
 eq(focusedMs([{ ...b, status: 'done' }], +at(0, 0, 23)), 0, 'since filter')
+
+const nx = mk('b', at(18), at(19))
+eq(alarmBlock([b], +at(16), 60_000), null, 'no alarm before the block starts')
+eq(alarmBlock([nx, b], +at(17, 30), 60_000)!.id, 'a', 'alarm set for the running block')
+eq(alarmBlock([b, nx], +at(18) + 30_000, 60_000)!.id, 'a', 'alarm stays with the block that just ended, back to back')
+eq(alarmBlock([b, nx], +at(18, 2), 60_000)!.id, 'b', 'then moves to the next one')
+eq(alarmBlock([{ ...b, status: 'done' }, nx], +at(18) + 30_000, 60_000)!.id, 'b', 'answering moves on at once')
+eq(alarmBlock([b], +at(18, 5), 60_000)!.id, 'a', 'still set shortly after, for a computer that slept')
+eq(alarmBlock([b], +at(18, 11), 60_000), null, 'not long after')
+eq(customMinutes('7'), 7, 'custom minutes'); eq(customMinutes(' 600 '), 600, 'custom max')
+eq([customMinutes(''), customMinutes('0'), customMinutes('601'), customMinutes('-5'), customMinutes('1.5')].every(x => x === null), true, 'custom rejects')

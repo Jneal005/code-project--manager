@@ -1,4 +1,5 @@
 import { health } from '../src/lib/health'
+import { fmtDate } from '../src/lib/util'
 import { emptyDb, type Db, type Project, type RoadmapItem } from '../src/lib/types'
 
 const eq = (a: unknown, b: unknown, m: string) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.error('FAIL', m, a, b); process.exit(1) } console.log('ok', m) }
@@ -34,4 +35,4 @@ eq(label({ stage: 'idea', ...old }), 'stalled', 'an idea in Now can stall')
 eq(label({ lane: undefined, ...old }), 'stalled', 'works before lanes are set up')
 eq(label({ stage: 'public', ...old }), null, 'public and finished is not stalled')
 eq(label({ stage: 'public', ...old }, [step()]), 'stalled', 'public with open steps can stall')
-eq(run({}, [step({ due_date: '2026-11-02' }), late]).why, '2 steps are overdue, the oldest since Nov 2', 'reason counts overdue steps')
+eq(run({}, [step({ due_date: '2026-11-02' }), late]).why, `2 steps are overdue, the oldest since ${fmtDate(new Date(2026, 10, 2))}`, 'reason counts overdue steps')
