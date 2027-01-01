@@ -9,6 +9,10 @@
 .fbar-acts{display:flex;flex-wrap:wrap;gap:8px}
 .fbar button{background:#fff;color:#0b1a4a;border-color:#fff;font-weight:600}
 .fbar button.quiet{background:transparent;color:inherit;border-color:currentColor}
+.fbar button.fbar-stop{background:#b42318;border-color:#b42318;color:#fff}
+.fbar-add{display:flex;flex-wrap:wrap;gap:8px}
+.fbar-add input{width:92px;background:#fff;color:#0b1a4a;border-color:#fff}
+.fbar.ended .fbar-add input{border-color:currentColor}
 .fbar-track{position:absolute;left:0;right:0;bottom:0;height:5px;background:#ffffff33}
 .fbar-track i{display:block;height:100%;background:#ffcf33}
 .fhead{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;margin-bottom:18px}

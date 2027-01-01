@@ -3,6 +3,7 @@ import type { Actions } from '../App'
 import type { Db, FocusBlock } from '../lib/types'
 import { MIN, blockState, clock, dateKey, dayLabel, end, focusedMs, span, start, timeRange, weekStart } from '../lib/focus'
 import { useNow } from '../lib/useNow'
+import { testAlarm } from '../lib/chime'
 import { SetupPanel } from './SetupPanel'
 import { FocusForm, type FocusDraft } from './FocusForm'
 import { Modal } from './Modal'
@@ -71,7 +72,7 @@ export function FocusPage({ db, ready, todosReady, loaded, act }: Props & { todo
             </section>
           })}
           {past.length > 0 && <details className="fday"><summary>Earlier ({past.length})</summary>{list(past, true)}</details>}
-          <p className="note">The timer starts by itself at the start time. It also chimes while this site is open in a tab.</p>
+          <p className="note">The timer starts by itself at the start time. When time is up, an alarm rings for up to a minute while this site is open in a tab. <button type="button" className="ghost inline" onClick={testAlarm}>Test the alarm</button></p>
         </>}
         {modal}
       </div>

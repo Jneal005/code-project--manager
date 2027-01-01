@@ -1,10 +1,10 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import { Timer } from 'lucide-react'
 import type { Actions } from '../App'
 import type { Db } from '../lib/types'
-import { MIN, barBlock, clock, end, start } from '../lib/focus'
+import { MIN, alarmBlock, barBlock, clock, customMinutes, end, start } from '../lib/focus'
 import { useNow } from '../lib/useNow'
-import { chime } from '../lib/chime'
+import { RING_MS, chime, isRinging, listenForTaps, setAlarm, soundReady, stopAlarm } from '../lib/chime'
 import { useEditor } from './Focus'
 
 /** The running timer, shown on every page while a block is live, just finished or about to start. */
@@ -17,7 +17,17 @@ export function FocusBar({ db, act }: { db: Db; act: Actions }) {
   const live = cur?.state === 'live'
   const left = live ? clock(end(b!) - now) : ''
 
-  // Chime when a block starts or runs out while the page is open, not on page load.
+  // The alarm follows the block's end time, so adding time moves it.
+  useEffect(listenForTaps, [])
+  const [, redraw] = useReducer((n: number) => n + 1, 0)
+  const due = alarmBlock(db.focus_blocks, now, RING_MS)
+  const dueKey = due && due.id + '@' + due.ends_at, dueAt = due ? end(due) : 0
+  useEffect(() => { setAlarm(dueKey, dueAt) }, [now, dueKey, dueAt])
+  useEffect(() => () => setAlarm(null), [])
+  const ringing = isRinging()
+  const quiet = () => { if (isRinging()) stopAlarm(); redraw() }
+
+  // Chime when a block starts while the page is open, not on page load.
   const key = cur ? cur.block.id + ':' + cur.state : ''
   const prev = useRef<string | null>(null)
   useEffect(() => {
@@ -25,7 +35,7 @@ export function FocusBar({ db, act }: { db: Db; act: Actions }) {
     prev.current = key
     if (!was) return
     const [id, state] = key.split(':')
-    if ((state === 'live' || state === 'ended') && was.startsWith(id + ':')) chime(state === 'live' ? 'start' : 'end')
+    if (state === 'live' && was === id + ':upcoming') chime()
   }, [key])
 
   // The countdown also shows in the browser tab.
@@ -48,11 +58,13 @@ export function FocusBar({ db, act }: { db: Db; act: Actions }) {
         </div>
         {cur.state !== 'ended' && <span className="fbar-clock" role="timer">{live ? left : 'in ' + clock(start(b) - now)}</span>}
         <div className="fbar-acts">
+          {ringing && <button type="button" className="fbar-stop" onClick={quiet}>Stop alarm</button>}
+          {live && !soundReady() && <button type="button" className="quiet" onClick={redraw}>Turn on alarm sound</button>}
           {cur.state === 'upcoming' ? <button type="button" onClick={() => act.startBlock(b)}>Start now</button> : <>
-            <button type="button" onClick={() => act.finishBlock(b, 'done')}>{live ? 'Finish early' : 'Yes, done'}</button>
-            {!live && <button type="button" className="quiet" onClick={() => setDraft({ block: b, reschedule: true })}>No, reschedule</button>}
+            <button type="button" onClick={() => { quiet(); act.finishBlock(b, 'done') }}>{live ? 'Finish early' : 'Yes, done'}</button>
+            {!live && <button type="button" className="quiet" onClick={() => { quiet(); setDraft({ block: b, reschedule: true }) }}>No, reschedule</button>}
             {/* Long after the end, extending would count the gap as focus time. */}
-            {(live || now - end(b) < 10 * MIN) && <button type="button" className="quiet" onClick={() => act.extendBlock(b, 15)}>+15 min</button>}
+            {(live || now - end(b) < 10 * MIN) && <AddTime key={b.id} onAdd={m => { quiet(); return act.extendBlock(b, m) }} />}
           </>}
         </div>
         {live && <div className="fbar-track" aria-hidden="true"><i style={{ width: pct + '%' }} /></div>}
@@ -60,4 +72,29 @@ export function FocusBar({ db, act }: { db: Db; act: Actions }) {
     )}
     {modal}
   </>
+}
+
+/** "+15 min", or any number of minutes J types. */
+function AddTime({ onAdd }: { onAdd: (minutes: number) => Promise<boolean> }) {
+  const [text, setText] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const minutes = customMinutes(text ?? '')
+  if (text === null) return <>
+    <button type="button" className="quiet" onClick={() => onAdd(15)}>+15 min</button>
+    <button type="button" className="quiet" onClick={() => setText('')}>+ Custom</button>
+  </>
+  return (
+    <form className="fbar-add" onSubmit={async e => {
+      e.preventDefault()
+      if (!minutes || busy) return
+      setBusy(true)
+      const ok = await onAdd(minutes)
+      setBusy(false)
+      if (ok) setText(null)
+    }} onKeyDown={e => { if (e.key === 'Escape') setText(null) }}>
+      <input type="number" inputMode="numeric" min={1} max={600} step={1} required autoFocus aria-label="Minutes to add" placeholder="Min" value={text} onChange={e => setText(e.target.value)} />
+      <button type="submit" disabled={busy}>Add time</button>
+      <button type="button" className="quiet" onClick={() => setText(null)}>Cancel</button>
+    </form>
+  )
 }

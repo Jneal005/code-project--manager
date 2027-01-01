@@ -40,6 +40,23 @@ export function nextSlot(b: FocusBlock, now: number): { from: Date; to: Date } {
   return { from, to: new Date(+from + Math.max(MIN, end(b) - start(b))) }
 }
 
+/**
+ * The block whose end the alarm is set for. One that just ended keeps the alarm for
+ * `ringMs`, even when the next block has already started; then the running one that
+ * ends first; then one that ended a little earlier, in case the computer was asleep.
+ */
+export function alarmBlock(blocks: FocusBlock[], now: number, ringMs: number) {
+  const byEnd = blocks.filter(b => b.status === 'planned' && start(b) <= now).sort((a, b) => end(a) - end(b))
+  return byEnd.find(b => end(b) <= now && now - end(b) < ringMs) ?? byEnd.find(b => end(b) > now)
+    ?? byEnd.findLast(b => now - end(b) < SOON) ?? null
+}
+
+/** Minutes typed into the "Custom" box: a whole number from 1 to 600, else null. */
+export function customMinutes(text: string) {
+  const n = /^\d{1,3}$/.test(text.trim()) ? Number(text) : 0
+  return n >= 1 && n <= 600 ? n : null
+}
+
 /** Planned blocks that share time with [from, to). Back-to-back blocks don't count. */
 export const overlaps = (blocks: FocusBlock[], from: number, to: number, ignoreId?: string) =>
   blocks.filter(b => b.id !== ignoreId && b.status === 'planned' && start(b) < to && end(b) > from)
